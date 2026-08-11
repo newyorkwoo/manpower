@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Django
+*.log
+media/
+staticfiles/
+db.sqlite3
+
+# Env
+.env
+.env.local
+
+# Node
+node_modules/
+frontend/dist/
+npm-debug.log*
+
+# Editors/OS
+.DS_Store
+.vscode/
+.idea/
+
+# Docker
+postgres_data/

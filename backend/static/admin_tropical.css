@@ -1,0 +1,145 @@
+/* 熱帶熱情風 — 呼應前端 frontend/src/style.css 的色彩系統，
+   讓 Django Admin 與員工端 SPA 視覺語言一致。 */
+
+:root {
+  --tropical-orange: #ff7e5f;
+  --tropical-peach: #feb47b;
+  --tropical-teal: #16a085;
+  --tropical-teal-dark: #0e6655;
+  --tropical-hibiscus: #e0407a;
+  --tropical-hibiscus-dark: #a12457;
+  --tropical-sun: #f4a300;
+  --tropical-gradient: linear-gradient(135deg, var(--tropical-orange), var(--tropical-peach) 45%, var(--tropical-teal) 100%);
+
+  --primary: var(--tropical-teal);
+  --primary-fg: #fff;
+  --secondary: var(--tropical-orange);
+  --accent: var(--tropical-sun);
+
+  --header-color: #fff;
+  --header-branding-color: #fff;
+  --header-bg: var(--tropical-orange);
+  --header-link-color: #fff;
+
+  --breadcrumbs-fg: #fff0e8;
+  --breadcrumbs-link-fg: #fff;
+  --breadcrumbs-bg: var(--tropical-orange);
+
+  --link-fg: var(--tropical-teal-dark);
+  --link-hover-color: var(--tropical-orange);
+  --link-selected-fg: var(--tropical-teal-dark);
+
+  --selected-bg: rgba(255, 126, 95, 0.08);
+  --selected-row: rgba(244, 163, 0, 0.1);
+
+  --button-bg: var(--tropical-teal);
+  --button-hover-bg: var(--tropical-teal-dark);
+  --default-button-bg: var(--tropical-orange);
+  --default-button-hover-bg: #e35f42;
+  --close-button-bg: #8a8f8d;
+  --close-button-hover-bg: #6f7472;
+  --delete-button-bg: var(--tropical-hibiscus);
+  --delete-button-hover-bg: var(--tropical-hibiscus-dark);
+
+  --object-tools-bg: var(--tropical-teal);
+  --object-tools-hover-bg: var(--tropical-teal-dark);
+
+  --error-fg: var(--tropical-hibiscus-dark);
+  --message-success-bg: rgba(22, 160, 133, 0.15);
+  --message-warning-bg: rgba(244, 163, 0, 0.16);
+  --message-error-bg: rgba(224, 64, 122, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] {
+    --primary: var(--tropical-teal);
+    --header-bg: #7a2f1f;
+    --breadcrumbs-bg: #7a2f1f;
+    --link-fg: #4fd8b8;
+    --link-hover-color: var(--tropical-peach);
+    --button-bg: var(--tropical-teal-dark);
+    --button-hover-bg: var(--tropical-teal);
+    --default-button-bg: #7a2f1f;
+    --default-button-hover-bg: #922e1a;
+    --object-tools-bg: var(--tropical-teal-dark);
+    --object-tools-hover-bg: var(--tropical-teal);
+  }
+}
+
+html[data-theme="dark"] {
+  --primary: var(--tropical-teal);
+  --header-bg: #7a2f1f;
+  --breadcrumbs-bg: #7a2f1f;
+  --link-fg: #4fd8b8;
+  --link-hover-color: var(--tropical-peach);
+  --button-bg: var(--tropical-teal-dark);
+  --button-hover-bg: var(--tropical-teal);
+  --default-button-bg: #7a2f1f;
+  --default-button-hover-bg: #922e1a;
+  --object-tools-bg: var(--tropical-teal-dark);
+  --object-tools-hover-bg: var(--tropical-teal);
+}
+
+/* 導覽列直接套整條漸層，呼應前端 nav bar */
+#header {
+  background: var(--tropical-gradient);
+}
+
+#header a:link,
+#header a:visited {
+  color: #fff;
+}
+
+#branding h1,
+#branding h1 a:link,
+#branding h1 a:visited {
+  color: #fff;
+  font-weight: 700;
+}
+
+/* 每個 module／fieldset 的標題色塊改用漸層，比照前端 .card 頂部色條的作法 */
+.module h2,
+.module caption,
+.inline-group h2,
+fieldset.module h2 {
+  background: var(--tropical-gradient);
+  color: #fff;
+}
+
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button {
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.object-tools a.addlink,
+.object-tools a {
+  border-radius: 999px;
+}
+
+div.breadcrumbs {
+  background: var(--tropical-orange);
+}
+
+.dashboard .module table th,
+.dashboard .module table td {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+/* 登入頁背景改為柔和熱帶暈染，呼應前端整體頁面底色 */
+.login {
+  background: linear-gradient(180deg, #fff6f0 0%, #fffdf9 32%, #f2fbf8 100%);
+}
+
+.login #container {
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(211, 84, 0, 0.12);
+  overflow: hidden;
+}
+
+.login .submit-row input {
+  background: var(--tropical-gradient);
+}

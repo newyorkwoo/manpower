@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm -v)",
+      "Bash(npm create *)",
+      "Bash(open -a Docker)",
+      "Bash(curl -s -i http://localhost:8000/api/health/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:8000/admin/login/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5173/)",
+      "Bash(curl -s http://localhost:8000/api/health/)",
+      "Bash(curl -s -o /dev/null -w \"frontend: %{http_code}\\\\n\" http://localhost:5173/)",
+      "Bash(curl -s -o /dev/null -w '%{http_code}\\\\n' -X POST http://localhost:8000/api/auth/token/ -H 'Content-Type: application/json' -d '{\"employee_no\": \"A00001\", \"password\": \"wrong\"}')",
+      "Bash(curl -s http://localhost:5173/src/main.js)",
+      "Bash(curl -s http://localhost:5173/src/router/index.js -o /dev/null -w \"%{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:5173/src/stores/auth.js -o /dev/null -w \"%{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:5173/src/views/LoginView.vue -o /dev/null -w \"%{http_code}\\\\n\")",
+      "Bash(python3 -c ' *)",
+      "Bash(curl -s \"http://localhost:5173/src/views/AnomaliesView.vue\")",
+      "Bash(pod --version)",
+      "Bash(xcrun simctl *)",
+      "Bash(npm audit *)",
+      "Bash(npx cap *)",
+      "Bash(curl -s \"http://localhost:5173/src/native/device.js\" -o /dev/null -w \"%{http_code}\\\\n\")",
+      "Bash(curl -s \"http://localhost:5173/src/views/PunchView.vue\" -o /dev/null -w \"%{http_code}\\\\n\")",
+      "Bash(break)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/api/health/)",
+      "Bash(docker volume *)",
+      "Bash(curl -s http://localhost:8000/api/leave-types/ -H \"Content-Type: application/json\")",
+      "Bash(xargs -I{} sh -c 'echo \"=== {} ===\"; cat {}')",
+      "Bash(grep -rn \"#[0-9a-fA-F]\\\\{3,6\\\\}\" /Users/steven/Documents/myproject/manpower/frontend/src --include=\"*.vue\")",
+      "Bash(grep -E '\\\\.env$|\\\\.env\\\\.')"
+    ]
+  }
+}
