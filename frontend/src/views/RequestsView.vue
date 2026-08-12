@@ -1,10 +1,10 @@
 <script setup>
 import { ref } from 'vue'
-import LeaveRequestPanel from '../components/requests/LeaveRequestPanel.vue'
-import OvertimeRequestPanel from '../components/requests/OvertimeRequestPanel.vue'
-import CorrectionRequestPanel from '../components/requests/CorrectionRequestPanel.vue'
-import DataPrivacyPanel from '../components/requests/DataPrivacyPanel.vue'
-import SecuritySettingsPanel from '../components/requests/SecuritySettingsPanel.vue'
+import CorrectionRequestPanel from '../modules/attendance/components/CorrectionRequestPanel.vue'
+import LeaveRequestPanel from '../modules/leave/components/LeaveRequestPanel.vue'
+import OvertimeRequestPanel from '../modules/leave/components/OvertimeRequestPanel.vue'
+import DataPrivacyPanel from '../modules/privacy/components/DataPrivacyPanel.vue'
+import SecuritySettingsPanel from '../modules/privacy/components/SecuritySettingsPanel.vue'
 
 const TABS = [
   { key: 'leave', label: '請假' },

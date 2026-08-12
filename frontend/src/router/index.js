@@ -1,43 +1,26 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import approvalsRoutes from '../modules/approvals/routes'
+import attendanceRoutes from '../modules/attendance/routes'
+import authRoutes from '../modules/auth/routes'
+import { useAuthStore } from '../modules/auth/store'
+import privacyRoutes from '../modules/privacy/routes'
+import reportsRoutes from '../modules/reports/routes'
 
+// 對齊後端 config/urls.py 用 include() 組合各 app 路由的模式：每個模組自己的
+// routes.js 只匯出屬於自己的路由定義，這裡負責組裝成完整的路由表，而不是像舊版
+// 一樣所有路由都攤平寫在單一檔案裡。
 const routes = [
-  {
-    path: '/login',
-    name: 'login',
-    component: () => import('../views/LoginView.vue'),
-    meta: { public: true },
-  },
-  {
-    path: '/privacy-notice',
-    name: 'privacy-notice',
-    component: () => import('../views/PrivacyNoticeView.vue'),
-  },
+  ...authRoutes,
+  ...privacyRoutes,
   {
     path: '/',
     component: () => import('../layouts/AppLayout.vue'),
     children: [
       { path: '', redirect: { name: 'punch' } },
-      { path: 'punch', name: 'punch', component: () => import('../views/PunchView.vue') },
+      ...attendanceRoutes,
       { path: 'requests', name: 'requests', component: () => import('../views/RequestsView.vue') },
-      {
-        path: 'approvals',
-        name: 'approvals',
-        component: () => import('../views/ApprovalsView.vue'),
-        meta: { managerOnly: true },
-      },
-      {
-        path: 'anomalies',
-        name: 'anomalies',
-        component: () => import('../views/AnomaliesView.vue'),
-        meta: { managerOnly: true },
-      },
-      {
-        path: 'reports',
-        name: 'reports',
-        component: () => import('../views/ReportsView.vue'),
-        meta: { managerOnly: true },
-      },
+      ...approvalsRoutes,
+      ...reportsRoutes,
     ],
   },
 ]

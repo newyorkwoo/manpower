@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "cap:sync": "vite build && cap sync",
     "cap:open:ios": "cap open ios",
     "cap:open:android": "cap open android"
@@ -25,6 +26,9 @@
   "devDependencies": {
     "@capacitor/cli": "^8.5.0",
     "@vitejs/plugin-vue": "^6.0.8",
-    "vite": "^8.2.0"
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^25.0.1",
+    "vite": "^8.2.0",
+    "vitest": "^2.1.9"
   }
 }
