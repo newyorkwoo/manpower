@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import apiClient from '../../../shared/api/client'
+import DataTable from '../../../shared/components/DataTable.vue'
 import ExportCsvButton from '../../../shared/components/ExportCsvButton.vue'
 import { useApiError } from '../../../shared/composables/useApiError'
 
@@ -66,18 +67,10 @@ function cellValue(column, row) {
 
     <p v-if="error" class="error-text">{{ error }}</p>
 
-    <table v-if="rows.length" style="margin-top: 1rem">
-      <thead>
-        <tr>
-          <th v-for="col in columns" :key="col.key">{{ col.label }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(row, idx) in rows" :key="row[rowKey] ?? idx">
-          <td v-for="col in columns" :key="col.key">{{ cellValue(col, row) }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p v-else-if="queried" class="muted">{{ emptyText }}</p>
+    <DataTable v-if="queried" style="margin-top: 1rem" :columns="columns" :rows="rows" :row-key="rowKey" :empty-text="emptyText">
+      <template v-for="col in columns" #[`cell-${col.key}`]="{ row, value }">
+        {{ cellValue(col, row) ?? value }}
+      </template>
+    </DataTable>
   </div>
 </template>

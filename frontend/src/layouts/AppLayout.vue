@@ -50,8 +50,9 @@ function handleLogout() {
 }
 
 .nav {
-  background: var(--gradient);
+  background: var(--text-h);
   color: white;
+  border-bottom: 2px solid var(--color-champagne);
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -60,8 +61,10 @@ function handleLogout() {
 }
 
 .brand {
-  font-weight: 700;
-  font-size: 1.1rem;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
 }
 
 .links {
@@ -71,7 +74,7 @@ function handleLogout() {
 }
 
 .links a {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.75);
   text-decoration: none;
   font-weight: 600;
   padding: 0.3em 0.2em;
@@ -84,7 +87,7 @@ function handleLogout() {
 
 .links a.router-link-active {
   color: white;
-  border-bottom-color: white;
+  border-bottom-color: var(--color-champagne);
 }
 
 .profile {

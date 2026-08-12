@@ -1,32 +1,58 @@
+/* Playfair Display self-hosted (Latin only — see public/fonts/). Chinese text is left to
+   system-installed CJK faces (PingFang TC / Microsoft JhengHei / Noto Sans or Serif TC):
+   those cover thousands of glyphs and are already present on virtually every device this
+   app runs on, so bundling a full unsubsetted CJK webfont (10-16MB *per weight*) into a
+   Capacitor mobile build would be a poor trade for the marginal benefit of avoiding one
+   external font request that a non-Latin user would never make in the first place. */
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('/fonts/playfair-display-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('/fonts/playfair-display-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+2113;
+}
+
 :root {
-  --tropical-orange: #ff7e5f;
-  --tropical-peach: #feb47b;
-  --tropical-teal: #16a085;
-  --tropical-teal-dark: #0e6655;
-  --tropical-hibiscus: #e0407a;
-  --tropical-hibiscus-dark: #a12457;
-  --tropical-sun: #f4a300;
-  --tropical-sun-dark: #8a5300;
-  --gradient: linear-gradient(135deg, var(--tropical-orange), var(--tropical-peach) 45%, var(--tropical-teal) 100%);
+  /* 法式精緻色票：象牙底、香檳金主色、酒紅警示、鼠尾草綠成功色。取代原本熱帶橘桃青綠。 */
+  --color-ivory: #faf7f1;
+  --color-ivory-deep: #f3ede2;
+  --color-champagne: #b9974a;
+  --color-champagne-deep: #8f7132;
+  --color-bordeaux: #7a2e35;
+  --color-bordeaux-deep: #591f24;
+  --color-sage: #7c8968;
+  --color-sage-deep: #57603f;
 
-  --text: #3a3a3a;
-  --text-muted: #7a7a7a;
-  --text-h: #1c1c1c;
-  --bg: linear-gradient(180deg, #fff6f0 0%, #fffdf9 32%, #f2fbf8 100%);
-  --card-bg: #ffffff;
-  --border: #ece5dd;
+  --text: #3d372f;
+  --text-muted: #8a8073;
+  --text-h: #241f1a;
+  --bg: var(--color-ivory);
+  --card-bg: #fffdf9;
+  --border: #e4dbc9;
 
-  --danger: var(--tropical-hibiscus);
-  --warning: var(--tropical-sun);
-  --ok: var(--tropical-teal);
+  --danger: var(--color-bordeaux);
+  --warning: var(--color-champagne-deep);
+  --ok: var(--color-sage-deep);
 
-  --shadow: 0 10px 30px rgba(211, 84, 0, 0.1);
-  --sans: 'Helvetica Neue', 'PingFang TC', 'Microsoft JhengHei', Arial, sans-serif;
+  --shadow: 0 16px 40px rgba(64, 46, 20, 0.08);
+  --shadow-sm: 0 2px 10px rgba(64, 46, 20, 0.06);
+  --serif: 'Playfair Display', 'Noto Serif TC', 'PingFang TC', 'Microsoft JhengHei', serif;
+  --sans: 'Noto Sans TC', -apple-system, 'PingFang TC', 'Microsoft JhengHei', 'Helvetica Neue', sans-serif;
+  --radius-sm: 4px;
+  --radius: 6px;
 
-  font: 16px/1.5 var(--sans);
+  font: 16px/1.6 var(--sans);
   color: var(--text);
   background: var(--bg);
-  background-attachment: fixed;
   color-scheme: light;
 }
 
@@ -39,8 +65,8 @@ body {
 }
 
 ::selection {
-  background: var(--tropical-peach);
-  color: #3a1400;
+  background: var(--color-champagne);
+  color: #fff;
 }
 
 ::-webkit-scrollbar {
@@ -53,20 +79,22 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--gradient);
+  background: var(--color-champagne);
   border-radius: 999px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--tropical-orange);
+  outline: 1.5px solid var(--color-champagne-deep);
   outline-offset: 2px;
 }
 
 h1,
 h2,
 h3 {
+  font-family: var(--serif);
   color: var(--text-h);
   font-weight: 600;
+  letter-spacing: 0.01em;
   margin: 0 0 0.6em;
 }
 
@@ -74,11 +102,10 @@ h2::after,
 h3::after {
   content: '';
   display: block;
-  width: 42px;
-  height: 3px;
-  margin-top: 0.5rem;
-  border-radius: 999px;
-  background: var(--gradient);
+  width: 36px;
+  height: 1.5px;
+  margin-top: 0.55rem;
+  background: var(--color-champagne);
 }
 
 button {
@@ -90,12 +117,13 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.4em;
-  padding: 0.65em 1.4em;
-  border-radius: 999px;
-  border: none;
+  padding: 0.6em 1.3em;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
   font-weight: 600;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+  transition: opacity 0.15s, box-shadow 0.15s, border-color 0.15s;
 }
 
 .btn:disabled {
@@ -104,24 +132,27 @@ button {
 }
 
 .btn:not(:disabled):hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-primary {
-  background: var(--gradient);
-  color: white;
+  background: var(--color-champagne-deep);
+  color: #fff;
+}
+
+.btn-primary:not(:disabled):hover {
+  background: var(--color-champagne);
 }
 
 .btn-secondary {
   background: var(--card-bg);
-  color: var(--tropical-teal-dark);
-  border: 1.5px solid var(--tropical-teal);
+  color: var(--color-champagne-deep);
+  border-color: var(--color-champagne);
 }
 
 .btn-danger {
-  background: var(--danger);
-  color: white;
+  background: var(--color-bordeaux);
+  color: #fff;
 }
 
 .btn-block {
@@ -130,21 +161,11 @@ button {
 
 .card {
   position: relative;
-  overflow: hidden;
   background: var(--card-bg);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   padding: 1.5rem;
-}
-
-.card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--gradient);
 }
 
 .field {
@@ -159,16 +180,17 @@ button {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-muted);
+  letter-spacing: 0.01em;
 }
 
 input,
 select,
 textarea {
   font: inherit;
-  padding: 0.6em 0.8em;
-  border-radius: 10px;
-  border: 1.5px solid var(--border);
-  background: white;
+  padding: 0.55em 0.75em;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #fff;
   color: var(--text);
 }
 
@@ -176,7 +198,8 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--tropical-orange);
+  border-color: var(--color-champagne-deep);
+  box-shadow: 0 0 0 3px rgba(185, 151, 74, 0.15);
 }
 
 textarea {
@@ -187,30 +210,36 @@ textarea {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.3em 0.9em;
-  border-radius: 999px;
-  font-size: 0.82rem;
+  padding: 0.28em 0.85em;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 0.8rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .badge-pending {
-  background: rgba(244, 163, 0, 0.16);
-  color: var(--tropical-sun-dark);
+  background: rgba(185, 151, 74, 0.12);
+  color: var(--color-champagne-deep);
+  border-color: rgba(185, 151, 74, 0.35);
 }
 
 .badge-approved {
-  background: rgba(22, 160, 133, 0.15);
-  color: var(--tropical-teal-dark);
+  background: rgba(124, 137, 104, 0.14);
+  color: var(--color-sage-deep);
+  border-color: rgba(124, 137, 104, 0.35);
 }
 
 .badge-rejected {
-  background: rgba(224, 64, 122, 0.14);
-  color: var(--tropical-hibiscus-dark);
+  background: rgba(122, 46, 53, 0.1);
+  color: var(--color-bordeaux);
+  border-color: rgba(122, 46, 53, 0.3);
 }
 
 .badge-anomaly {
-  background: rgba(255, 126, 95, 0.16);
-  color: #c1461f;
+  background: rgba(122, 46, 53, 0.1);
+  color: var(--color-bordeaux-deep);
+  border-color: rgba(122, 46, 53, 0.3);
 }
 
 .error-text {
@@ -249,9 +278,25 @@ td {
 }
 
 th {
-  color: var(--tropical-teal-dark);
+  color: var(--color-champagne-deep);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 1.1rem;
+  }
+
+  .row {
+    gap: 0.5rem;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
 }

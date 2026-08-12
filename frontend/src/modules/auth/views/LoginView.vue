@@ -93,7 +93,7 @@ async function handleSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gradient);
+  background: linear-gradient(180deg, var(--color-ivory) 0%, var(--color-ivory-deep) 100%);
   padding: 1rem;
 }
 

@@ -115,7 +115,7 @@ const asOfFilter = [
 }
 
 .tab-btn.active {
-  background: var(--gradient);
+  background: var(--color-champagne-deep);
   color: white;
   border-color: transparent;
 }
