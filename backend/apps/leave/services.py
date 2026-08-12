@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from django.db.models import F
 
+from apps.common.exceptions import DomainValidationError
 from apps.compliance.leave_accrual import annual_leave_periods
 from apps.compliance.workdays import count_working_days
 from apps.leave.models import LeaveBalance, LeaveRequestStatus, LeaveType
@@ -24,9 +25,12 @@ class AnnualLeaveTypeNotConfigured(Exception):
     """尚未於假別主檔建立代碼為 ANNUAL 的特休假別。"""
 
 
-class InsufficientLeaveBalance(Exception):
-    """核准將導致已用天數超過核發天數。過去完全沒有這項檢查——even 找得到對應的
-    LeaveBalance 紀錄，餘額不夠也照樣核准；這是 rewrite 計畫明確要補上的缺口。"""
+class InsufficientLeaveBalance(DomainValidationError):
+    """核准將導致已用天數超過核發天數。過去完全沒有這項檢查——即使找得到對應的
+    LeaveBalance 紀錄，餘額不夠也照樣核准；這是 rewrite 計畫明確要補上的缺口。
+    繼承 DomainValidationError，讓 apps.approvals.services.advance_approval_flow
+    呼叫 target.on_approved() 時，即使不認識 LeaveRequest 具體類型，也能統一
+    把這個錯誤轉換成 DRF ValidationError（見 approvals/views.py）。"""
 
     def __init__(self, *, remaining_days, requested_days):
         self.remaining_days = remaining_days

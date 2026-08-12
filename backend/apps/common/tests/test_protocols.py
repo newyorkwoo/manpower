@@ -14,6 +14,10 @@ class _ConformingApprovable:
     def approval_summary(self):
         return "fake"
 
+    @property
+    def approval_levels_required(self):
+        return 1
+
 
 class _MissingMethods:
     employee = None

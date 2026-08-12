@@ -122,6 +122,32 @@ def test_approver_can_approve_and_leave_request_is_approved_and_balance_deducted
 
 
 @pytest.mark.django_db
+def test_approve_api_rolls_back_when_balance_insufficient():
+    """target.on_approved() 拋出的業務規則例外（餘額不足）要轉成 400，
+    而且整個異動（step/flow/leave_request 狀態）都要回滾，不能留下
+    「步驟顯示已核准，但實際申請仍卡在審核中」的不一致狀態。"""
+    manager_user, employee, leave_request, step = make_pending_leave_request(days=2)
+    LeaveBalanceFactory(
+        employee=employee,
+        leave_type=leave_request.leave_type,
+        period_start=leave_request.start_date.replace(month=1, day=1),
+        period_end=leave_request.start_date.replace(month=12, day=31),
+        granted_days=1,
+        used_days=0,
+    )
+
+    response = authenticated_client(manager_user).post(f"/api/approval-steps/{step.id}/approve/", {"comment": "同意"})
+
+    assert response.status_code == 400
+    step.refresh_from_db()
+    assert step.status == ApprovalStepStatus.PENDING
+    step.approval_flow.refresh_from_db()
+    assert step.approval_flow.status == ApprovalStatus.PENDING
+    leave_request.refresh_from_db()
+    assert leave_request.status == LeaveRequestStatus.PENDING
+
+
+@pytest.mark.django_db
 def test_approver_can_reject():
     manager_user, employee, leave_request, step = make_pending_leave_request()
 

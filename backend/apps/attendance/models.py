@@ -207,6 +207,10 @@ class PunchCorrectionRequest(UUIDModel, TimeStampedModel):
         self.save(update_fields=["status"])
 
     @property
+    def approval_levels_required(self):
+        return 1
+
+    @property
     def approval_summary(self):
         local_time = timezone.localtime(self.corrected_timestamp)
         return (

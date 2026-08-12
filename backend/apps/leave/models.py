@@ -118,6 +118,10 @@ class LeaveRequest(UUIDModel, TimeStampedModel):
         reject_leave_request(leave_request=self, actor=actor)
 
     @property
+    def approval_levels_required(self):
+        return 1
+
+    @property
     def approval_summary(self):
         return f"{self.employee.name} 請假申請：{self.leave_type.name} {self.start_date}~{self.end_date}（{self.days} 天）"
 
@@ -188,6 +192,10 @@ class OvertimeRequest(UUIDModel, TimeStampedModel):
     def on_rejected(self, actor=None):
         self.status = OvertimeRequestStatus.REJECTED
         self.save(update_fields=["status"])
+
+    @property
+    def approval_levels_required(self):
+        return 1
 
     @property
     def approval_summary(self):

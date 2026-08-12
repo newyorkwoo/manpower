@@ -28,3 +28,9 @@ class Approvable(Protocol):
 
     @property
     def approval_summary(self) -> str: ...
+
+    @property
+    def approval_levels_required(self) -> int:
+        """需要走幾層簽核（部門主管 → 更高層主管逐級升級）。預設 1 層，
+        維持過去單步簽核的行為；個別可簽核類型可覆寫此屬性要求多層。"""
+        ...

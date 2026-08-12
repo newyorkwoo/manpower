@@ -15,15 +15,12 @@ from __future__ import annotations
 from apps.accounts.selectors import admin_legal_entity_scope, visible_employees_queryset, visible_locations_queryset
 from apps.audit.models import ActionType
 from apps.common.audit import record_audit_event
+from apps.common.exceptions import DomainValidationError
 
 
-class LocationScopeError(Exception):
+class LocationScopeError(DomainValidationError):
     """範圍驗證失敗。攜帶的 detail 可以是字串或 dict，供呼叫端（serializer）
     直接轉成 rest_framework.serializers.ValidationError 的 detail。"""
-
-    def __init__(self, detail):
-        self.detail = detail
-        super().__init__(str(detail))
 
 
 def validate_location_legal_entity_scope(user, legal_entity):
