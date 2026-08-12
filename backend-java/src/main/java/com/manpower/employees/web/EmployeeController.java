@@ -12,11 +12,13 @@ import jakarta.validation.Valid;
 import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -53,8 +55,11 @@ public class EmployeeController {
     }
 
     @GetMapping
-    public Page<EmployeeResponse> list(Pageable pageable) {
-        var spec = employeeVisibilityService.visibleTo(currentUserService.requireCurrentUserId(), LocalDate.now());
+    public Page<EmployeeResponse> list(@RequestParam(required = false) String employeeNo, Pageable pageable) {
+        Specification<Employee> spec = employeeVisibilityService.visibleTo(currentUserService.requireCurrentUserId(), LocalDate.now());
+        if (employeeNo != null && !employeeNo.isBlank()) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("employeeNo"), employeeNo));
+        }
         Page<Employee> page = employeeRepository.findAll(spec, pageable);
         return page.map(employeeService::toResponse);
     }

@@ -88,6 +88,7 @@ public class EmployeeService {
                 employee.getHireDate(),
                 employee.getTerminationDate(),
                 employee.getEmploymentStatus(),
-                employee.isActive());
+                employee.isActive(),
+                employee.getUser() == null ? null : employee.getUser().getId());
     }
 }

@@ -47,6 +47,7 @@ function handleLogout() {
         <router-link v-if="auth.isManager" :to="{ name: 'approvals' }">簽核佇列</router-link>
         <router-link v-if="auth.isManager" :to="{ name: 'anomalies' }">異常審核</router-link>
         <router-link v-if="auth.isManager" :to="{ name: 'reports' }">報表</router-link>
+        <router-link v-if="auth.isAdmin" :to="{ name: 'admin' }">系統管理</router-link>
       </nav>
       <div class="profile" :class="{ open: navOpen }">
         <span class="who">{{ auth.displayName }}<span v-if="auth.departmentName"> · {{ auth.departmentName }}</span></span>

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import adminRoutes from '../modules/admin/routes'
 import approvalsRoutes from '../modules/approvals/routes'
 import attendanceRoutes from '../modules/attendance/routes'
 import authRoutes from '../modules/auth/routes'
@@ -21,6 +22,7 @@ const routes = [
       { path: 'requests', name: 'requests', component: () => import('../views/RequestsView.vue') },
       ...approvalsRoutes,
       ...reportsRoutes,
+      ...adminRoutes,
     ],
   },
   {
@@ -65,6 +67,10 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.managerOnly && !auth.isManager) {
+    return { name: 'punch' }
+  }
+
+  if (to.meta.adminOnly && !auth.isAdmin) {
     return { name: 'punch' }
   }
 

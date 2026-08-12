@@ -27,4 +27,6 @@ public interface LeaveBalanceRepository extends JpaRepository<LeaveBalance, UUID
             ORDER BY b.employee.employeeNo, b.leaveType.code
             """)
     List<LeaveBalance> findCurrentForEmployees(@Param("employeeIds") List<UUID> employeeIds, @Param("asOf") LocalDate asOf);
+
+    List<LeaveBalance> findByEmployeeIdOrderByPeriodStartDesc(UUID employeeId);
 }

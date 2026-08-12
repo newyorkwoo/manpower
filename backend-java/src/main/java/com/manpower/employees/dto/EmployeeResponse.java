@@ -4,7 +4,12 @@ import com.manpower.employees.entity.EmploymentStatus;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** nationalId is deliberately excluded -- PII never returned via the API, matching the Django project's serializer. */
+/**
+ * nationalId is deliberately excluded -- PII never returned via the API, matching the
+ * Django project's serializer. userId is nullable (an employee record can predate
+ * account provisioning) and exists so the admin RoleAssignment screen can resolve
+ * "this employee" to "this account" without a separate lookup endpoint.
+ */
 public record EmployeeResponse(
         UUID id,
         String employeeNo,
@@ -17,5 +22,6 @@ public record EmployeeResponse(
         LocalDate hireDate,
         LocalDate terminationDate,
         EmploymentStatus employmentStatus,
-        boolean active) {
+        boolean active,
+        UUID userId) {
 }
