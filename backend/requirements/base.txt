@@ -10,3 +10,5 @@ python-dateutil>=2.9,<3
 django-axes>=7,<8
 pyotp>=2.9,<3
 qrcode>=7.4,<8
+celery>=5.4,<6
+redis>=5.0,<6

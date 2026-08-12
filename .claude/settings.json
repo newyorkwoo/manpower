@@ -28,7 +28,12 @@
       "Bash(curl -s http://localhost:8000/api/leave-types/ -H \"Content-Type: application/json\")",
       "Bash(xargs -I{} sh -c 'echo \"=== {} ===\"; cat {}')",
       "Bash(grep -rn \"#[0-9a-fA-F]\\\\{3,6\\\\}\" /Users/steven/Documents/myproject/manpower/frontend/src --include=\"*.vue\")",
-      "Bash(grep -E '\\\\.env$|\\\\.env\\\\.')"
+      "Bash(grep -E '\\\\.env$|\\\\.env\\\\.')",
+      "Bash(python3 -c \"import secrets; print\\(secrets.token_urlsafe\\(48\\)\\)\")",
+      "Bash(docker --version)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(git restore *)",
+      "Bash(rm -f /Users/steven/Documents/myproject/manpower/backend/celerybeat-schedule*)"
     ]
   }
 }

@@ -27,3 +27,6 @@ npm-debug.log*
 
 # Docker
 postgres_data/
+
+# Celery beat
+celerybeat-schedule*

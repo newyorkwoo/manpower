@@ -120,8 +120,14 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.StandardPageNumberPagination",
     "PAGE_SIZE": 25,
+    # 刻意不設 DEFAULT_THROTTLE_CLASSES（見 apps.common.throttling 的說明）。
+    # 這裡只集中定義窄範圍套用端點會用到的速率門檻。
+    "DEFAULT_THROTTLE_RATES": {
+        "auth-token": "10/min",
+        "data-export": "20/hour",
+    },
 }
 
 SIMPLE_JWT = {
@@ -132,7 +138,21 @@ SIMPLE_JWT = {
 # Field-level encryption for PII (e.g. Employee.national_id) — see apps.common.fields.EncryptedCharField
 FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY")
 
+# 加密欄位的盲索引金鑰（見 apps.common.blind_index）。刻意與 FIELD_ENCRYPTION_KEY
+# 分開管理：兩者的輪替時機與流程不同，混用同一把金鑰會讓輪替其中一個用途時
+# 被迫連動影響另一個。
+BLIND_INDEX_KEY = env("BLIND_INDEX_KEY")
+
 # 資料保存期限政策（見落差分析 E-2），供 purge_expired_records 管理指令使用。
 # 打卡紀錄依勞基法第 30 條至少保存 5 年，預設值不可低於此門檻。
 RETENTION_PUNCH_RECORD_YEARS = env.int("RETENTION_PUNCH_RECORD_YEARS", default=5)
 RETENTION_AUDIT_LOG_YEARS = env.int("RETENTION_AUDIT_LOG_YEARS", default=5)
+
+# Celery（見 rewrite 計畫 Phase 0/8）：worker/beat 用同一個 Redis 當 broker 與
+# result backend，本地開發足夠；CELERY_BEAT_SCHEDULE 先留空，Phase 8 才會填入
+# 特休餘額同步、保存期限清除等真正的排程任務。
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://redis:6379/0")
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://redis:6379/0")
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_BEAT_SCHEDULE = {}
