@@ -62,6 +62,6 @@ public class DataSubjectRequestService {
     public DataSubjectRequestResponse toResponse(DataSubjectRequest dsr) {
         return new DataSubjectRequestResponse(
                 dsr.getId(), dsr.getEmployee().getId(), dsr.getRequestType(), dsr.getDetail(),
-                dsr.getStatus(), dsr.getResolvedAt(), dsr.getResolutionNote());
+                dsr.getStatus(), dsr.getCreatedAt(), dsr.getResolvedAt(), dsr.getResolutionNote());
     }
 }

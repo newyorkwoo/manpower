@@ -106,8 +106,8 @@ const asOfFilter = [
 
 .tab-btn {
   padding: 0.6em 1.4em;
-  border-radius: 999px;
-  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
   background: white;
   cursor: pointer;
   font-weight: 600;

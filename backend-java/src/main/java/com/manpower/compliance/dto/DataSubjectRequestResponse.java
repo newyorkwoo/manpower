@@ -11,6 +11,7 @@ public record DataSubjectRequestResponse(
         DataSubjectRequestType requestType,
         String detail,
         DataSubjectRequestStatus status,
+        OffsetDateTime createdAt,
         OffsetDateTime resolvedAt,
         String resolutionNote) {
 }

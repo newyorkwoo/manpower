@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import DataTable from '../../../shared/components/DataTable.vue'
 import StatusBadge from '../../../shared/components/StatusBadge.vue'
 import { REQUEST_STATUS_BADGE, REQUEST_STATUS_LABELS } from '../../../shared/constants/statusLabels'
 import * as leaveApi from '../api'
@@ -11,13 +12,13 @@ const DAY_TYPES = [
 ]
 
 const requests = ref([])
-const form = ref({ date: '', start_time: '', end_time: '', hours: '', day_type: '', reason: '' })
+const form = ref({ date: '', startTime: '', endTime: '', hours: '', dayType: '', reason: '' })
 const submitting = ref(false)
 const error = ref('')
 
 async function loadRequests() {
   const response = await leaveApi.fetchOvertimeRequests()
-  requests.value = response.data.results
+  requests.value = response.data.content
 }
 
 async function handleSubmit() {
@@ -25,7 +26,7 @@ async function handleSubmit() {
   submitting.value = true
   try {
     await leaveApi.createOvertimeRequest(form.value)
-    form.value = { date: '', start_time: '', end_time: '', hours: '', day_type: '', reason: '' }
+    form.value = { date: '', startTime: '', endTime: '', hours: '', dayType: '', reason: '' }
     await loadRequests()
   } catch (err) {
     error.value = err.response?.data?.detail || '送出失敗，請確認欄位內容。'
@@ -52,11 +53,11 @@ onMounted(loadRequests)
       <div class="row">
         <div class="field" style="flex: 1">
           <label for="ot-start">開始時間</label>
-          <input id="ot-start" v-model="form.start_time" type="time" required />
+          <input id="ot-start" v-model="form.startTime" type="time" required />
         </div>
         <div class="field" style="flex: 1">
           <label for="ot-end">結束時間</label>
-          <input id="ot-end" v-model="form.end_time" type="time" required />
+          <input id="ot-end" v-model="form.endTime" type="time" required />
         </div>
       </div>
       <div class="field">
@@ -65,7 +66,7 @@ onMounted(loadRequests)
       </div>
       <div class="field">
         <label for="ot-day-type">日別</label>
-        <select id="ot-day-type" v-model="form.day_type" required>
+        <select id="ot-day-type" v-model="form.dayType" required>
           <option value="" disabled>請選擇日別</option>
           <option v-for="d in DAY_TYPES" :key="d.value" :value="d.value">{{ d.label }}</option>
         </select>
@@ -80,29 +81,25 @@ onMounted(loadRequests)
 
     <div class="card">
       <h3>我的加班申請</h3>
-      <table v-if="requests.length">
-        <thead>
-          <tr>
-            <th>日期</th>
-            <th>時間</th>
-            <th>時數</th>
-            <th>日別</th>
-            <th>費率倍數</th>
-            <th>狀態</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in requests" :key="r.id">
-            <td>{{ r.date }}</td>
-            <td>{{ r.start_time }} ~ {{ r.end_time }}</td>
-            <td>{{ r.hours }}</td>
-            <td>{{ dayTypeLabel(r.day_type) }}</td>
-            <td>{{ r.total_pay_multiplier ?? '—' }}</td>
-            <td><StatusBadge :status="r.status" :labels="REQUEST_STATUS_LABELS" :badge-classes="REQUEST_STATUS_BADGE" /></td>
-          </tr>
-        </tbody>
-      </table>
-      <p v-else class="muted">尚無加班申請。</p>
+      <DataTable
+        :columns="[
+          { key: 'date', label: '日期' },
+          { key: 'time', label: '時間' },
+          { key: 'hours', label: '時數' },
+          { key: 'dayType', label: '日別' },
+          { key: 'totalPayMultiplier', label: '費率倍數' },
+          { key: 'status', label: '狀態' },
+        ]"
+        :rows="requests"
+        empty-text="尚無加班申請。"
+      >
+        <template #cell-time="{ row }">{{ row.startTime }} ~ {{ row.endTime }}</template>
+        <template #cell-dayType="{ value }">{{ dayTypeLabel(value) }}</template>
+        <template #cell-totalPayMultiplier="{ value }">{{ value ?? '—' }}</template>
+        <template #cell-status="{ row }">
+          <StatusBadge :status="row.status" :labels="REQUEST_STATUS_LABELS" :badge-classes="REQUEST_STATUS_BADGE" />
+        </template>
+      </DataTable>
     </div>
   </div>
 </template>

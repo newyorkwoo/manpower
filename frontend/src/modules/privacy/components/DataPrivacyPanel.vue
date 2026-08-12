@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { downloadJson } from '../../../shared/api/download'
+import DataTable from '../../../shared/components/DataTable.vue'
 import StatusBadge from '../../../shared/components/StatusBadge.vue'
 import { useApiError } from '../../../shared/composables/useApiError'
 import { DATA_SUBJECT_REQUEST_STATUS_BADGE, DATA_SUBJECT_REQUEST_STATUS_LABELS } from '../../../shared/constants/statusLabels'
@@ -17,7 +18,7 @@ const REQUEST_TYPE_LABELS = {
 
 const auth = useAuthStore()
 const requests = ref([])
-const form = ref({ request_type: '', detail: '' })
+const form = ref({ requestType: '', detail: '' })
 const submitting = ref(false)
 const { error, setFromError, clear } = useApiError('送出失敗，請確認欄位內容。')
 const exporting = ref(false)
@@ -26,8 +27,9 @@ const { error: exportError, setFromError: setExportError } = useApiError('匯出
 const requestTypeName = computed(() => (type) => REQUEST_TYPE_LABELS[type] || type)
 
 async function loadRequests() {
+  // /api/data-subject-requests 回傳未分頁的純陣列。
   const response = await privacyApi.listDataSubjectRequests()
-  requests.value = response.data.results
+  requests.value = response.data
 }
 
 async function handleExport() {
@@ -49,7 +51,7 @@ async function handleSubmit() {
   submitting.value = true
   try {
     await privacyApi.createDataSubjectRequest(form.value)
-    form.value = { request_type: '', detail: '' }
+    form.value = { requestType: '', detail: '' }
     await loadRequests()
   } catch (err) {
     setFromError(err)
@@ -77,7 +79,7 @@ onMounted(loadRequests)
       <p class="muted">補充／更正、停止蒐集處理利用或刪除等請求，將由系統管理者受理並回覆處理結果。</p>
       <div class="field">
         <label for="request-type">請求類型</label>
-        <select id="request-type" v-model="form.request_type" required>
+        <select id="request-type" v-model="form.requestType" required>
           <option value="" disabled>請選擇請求類型</option>
           <option v-for="(label, key) in REQUEST_TYPE_LABELS" :key="key" :value="key">{{ label }}</option>
         </select>
@@ -92,27 +94,23 @@ onMounted(loadRequests)
 
     <div class="card">
       <h3>我的請求紀錄</h3>
-      <table v-if="requests.length">
-        <thead>
-          <tr>
-            <th>類型</th>
-            <th>送出時間</th>
-            <th>狀態</th>
-            <th>處理結果</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in requests" :key="r.id">
-            <td>{{ requestTypeName(r.request_type) }}</td>
-            <td>{{ new Date(r.created_at).toLocaleString('zh-TW') }}</td>
-            <td>
-              <StatusBadge :status="r.status" :labels="DATA_SUBJECT_REQUEST_STATUS_LABELS" :badge-classes="DATA_SUBJECT_REQUEST_STATUS_BADGE" />
-            </td>
-            <td>{{ r.resolution_note || '—' }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p v-else class="muted">尚無請求紀錄。</p>
+      <DataTable
+        :columns="[
+          { key: 'requestType', label: '類型' },
+          { key: 'createdAt', label: '送出時間' },
+          { key: 'status', label: '狀態' },
+          { key: 'resolutionNote', label: '處理結果' },
+        ]"
+        :rows="requests"
+        empty-text="尚無請求紀錄。"
+      >
+        <template #cell-requestType="{ value }">{{ requestTypeName(value) }}</template>
+        <template #cell-createdAt="{ value }">{{ new Date(value).toLocaleString('zh-TW') }}</template>
+        <template #cell-status="{ row }">
+          <StatusBadge :status="row.status" :labels="DATA_SUBJECT_REQUEST_STATUS_LABELS" :badge-classes="DATA_SUBJECT_REQUEST_STATUS_BADGE" />
+        </template>
+        <template #cell-resolutionNote="{ value }">{{ value || '—' }}</template>
+      </DataTable>
     </div>
   </div>
 </template>

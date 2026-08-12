@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
+import DataTable from '../../../shared/components/DataTable.vue'
 import StatusBadge from '../../../shared/components/StatusBadge.vue'
 import { REQUEST_STATUS_BADGE, REQUEST_STATUS_LABELS } from '../../../shared/constants/statusLabels'
 import * as attendanceApi from '../api'
@@ -11,10 +12,10 @@ const myPunchRecords = ref([])
 const requests = ref([])
 const form = ref({
   action: 'ADD',
-  target_punch_record: '',
-  location: '',
-  punch_type: 'CLOCK_IN',
-  corrected_timestamp: '',
+  targetPunchRecordId: '',
+  locationId: '',
+  punchType: 'CLOCK_IN',
+  correctedTimestamp: '',
   reason: '',
 })
 const submitting = ref(false)
@@ -24,24 +25,25 @@ watch(
   () => form.value.action,
   (action) => {
     if (action === 'ADD') {
-      form.value.target_punch_record = ''
+      form.value.targetPunchRecordId = ''
     }
   },
 )
 
 async function loadLocations() {
+  // /api/my-locations 回傳未分頁的純陣列。
   const response = await attendanceApi.fetchMyLocations()
-  locations.value = response.data.results
+  locations.value = response.data
 }
 
 async function loadMyPunchRecords() {
   const response = await attendanceApi.fetchPunchRecords()
-  myPunchRecords.value = response.data.results
+  myPunchRecords.value = response.data.content
 }
 
 async function loadRequests() {
   const response = await attendanceApi.fetchPunchCorrections()
-  requests.value = response.data.results
+  requests.value = response.data.content
 }
 
 async function handleSubmit() {
@@ -50,21 +52,20 @@ async function handleSubmit() {
   try {
     const payload = { ...form.value }
     if (payload.action === 'ADD') {
-      delete payload.target_punch_record
+      delete payload.targetPunchRecordId
     }
     await attendanceApi.createPunchCorrection(payload)
     form.value = {
       action: 'ADD',
-      target_punch_record: '',
-      location: '',
-      punch_type: 'CLOCK_IN',
-      corrected_timestamp: '',
+      targetPunchRecordId: '',
+      locationId: '',
+      punchType: 'CLOCK_IN',
+      correctedTimestamp: '',
       reason: '',
     }
     await loadRequests()
   } catch (err) {
-    const data = err.response?.data
-    error.value = data?.detail || data?.target_punch_record?.[0] || data?.reason?.[0] || '送出失敗，請確認欄位內容。'
+    error.value = err.response?.data?.detail || '送出失敗，請確認欄位內容。'
   } finally {
     submitting.value = false
   }
@@ -72,7 +73,7 @@ async function handleSubmit() {
 
 function formatPunchRecord(record) {
   const time = new Date(record.timestamp).toLocaleString('zh-TW')
-  return `${time} · ${record.punch_type === 'CLOCK_IN' ? '上班' : '下班'}`
+  return `${time} · ${record.punchType === 'CLOCK_IN' ? '上班' : '下班'}`
 }
 
 onMounted(() => {
@@ -95,7 +96,7 @@ onMounted(() => {
       </div>
       <div v-if="form.action === 'MODIFY'" class="field">
         <label for="corr-target">要修正的打卡紀錄</label>
-        <select id="corr-target" v-model="form.target_punch_record" required>
+        <select id="corr-target" v-model="form.targetPunchRecordId" required>
           <option value="" disabled>請選擇打卡紀錄</option>
           <option v-for="record in myPunchRecords" :key="record.id" :value="record.id">
             {{ formatPunchRecord(record) }}
@@ -104,21 +105,21 @@ onMounted(() => {
       </div>
       <div class="field">
         <label for="corr-location">地點</label>
-        <select id="corr-location" v-model="form.location" required>
+        <select id="corr-location" v-model="form.locationId" required>
           <option value="" disabled>請選擇地點</option>
           <option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}（{{ loc.code }}）</option>
         </select>
       </div>
       <div class="field">
         <label for="corr-punch-type">打卡類型</label>
-        <select id="corr-punch-type" v-model="form.punch_type" required>
+        <select id="corr-punch-type" v-model="form.punchType" required>
           <option value="CLOCK_IN">上班</option>
           <option value="CLOCK_OUT">下班</option>
         </select>
       </div>
       <div class="field">
         <label for="corr-time">正確時間</label>
-        <input id="corr-time" v-model="form.corrected_timestamp" type="datetime-local" required />
+        <input id="corr-time" v-model="form.correctedTimestamp" type="datetime-local" required />
       </div>
       <div class="field">
         <label for="corr-reason">原因（必填）</label>
@@ -130,25 +131,23 @@ onMounted(() => {
 
     <div class="card">
       <h3>我的補打卡申請</h3>
-      <table v-if="requests.length">
-        <thead>
-          <tr>
-            <th>類型</th>
-            <th>打卡類型</th>
-            <th>正確時間</th>
-            <th>狀態</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in requests" :key="r.id">
-            <td>{{ ACTION_LABELS[r.action] }}</td>
-            <td>{{ r.punch_type === 'CLOCK_IN' ? '上班' : '下班' }}</td>
-            <td>{{ new Date(r.corrected_timestamp).toLocaleString('zh-TW') }}</td>
-            <td><StatusBadge :status="r.status" :labels="REQUEST_STATUS_LABELS" :badge-classes="REQUEST_STATUS_BADGE" /></td>
-          </tr>
-        </tbody>
-      </table>
-      <p v-else class="muted">尚無補打卡申請。</p>
+      <DataTable
+        :columns="[
+          { key: 'action', label: '類型' },
+          { key: 'punchType', label: '打卡類型' },
+          { key: 'correctedTimestamp', label: '正確時間' },
+          { key: 'status', label: '狀態' },
+        ]"
+        :rows="requests"
+        empty-text="尚無補打卡申請。"
+      >
+        <template #cell-action="{ value }">{{ ACTION_LABELS[value] }}</template>
+        <template #cell-punchType="{ value }">{{ value === 'CLOCK_IN' ? '上班' : '下班' }}</template>
+        <template #cell-correctedTimestamp="{ value }">{{ new Date(value).toLocaleString('zh-TW') }}</template>
+        <template #cell-status="{ row }">
+          <StatusBadge :status="row.status" :labels="REQUEST_STATUS_LABELS" :badge-classes="REQUEST_STATUS_BADGE" />
+        </template>
+      </DataTable>
     </div>
   </div>
 </template>
