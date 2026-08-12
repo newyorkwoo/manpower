@@ -83,6 +83,16 @@ class PunchRecord(UUIDModel, TimeStampedModel):
         補打卡則是員工聲稱的正確時間（effective_timestamp），供出勤時數等業務邏輯使用。"""
         return self.effective_timestamp or self.timestamp
 
+    @classmethod
+    def effective_at_expression(cls):
+        """ORM 版的 effective_at，供 QuerySet.annotate() 使用（Python property
+        無法直接用在 annotate 裡）。reports 模組過去自己另外重複寫一次
+        `Coalesce("effective_timestamp", "timestamp")`，現在統一呼叫這裡，
+        讓「打卡實際時間」的定義只有一份。"""
+        from django.db.models.functions import Coalesce
+
+        return Coalesce("effective_timestamp", "timestamp")
+
     def __str__(self):
         return f"{self.employee} {self.punch_type} @ {self.timestamp}"
 
@@ -184,49 +194,13 @@ class PunchCorrectionRequest(UUIDModel, TimeStampedModel):
         ]
 
     def on_approved(self, actor=None):
-        from django.contrib.contenttypes.models import ContentType
+        # 實際的異動+稽核紀錄邏輯搬到 attendance.services.apply_correction——
+        # 這裡只保留委派，因為 apps.approvals 是透過 duck typing（現在是
+        # apps.common.protocols.Approvable）呼叫 on_approved，這個方法本身
+        # 必須留在模型上。
+        from apps.attendance.services import apply_correction
 
-        from apps.audit.models import ActionType, AuditLog
-
-        if self.action == CorrectionAction.ADD:
-            old_value = None
-            record = PunchRecord.objects.create(
-                employee=self.employee,
-                location=self.location,
-                punch_type=self.punch_type,
-                point=self.location.point,
-                is_within_fence=True,
-                is_authorized_location=True,
-                effective_timestamp=self.corrected_timestamp,
-                source=PunchSource.MANUAL_CORRECTION,
-                device_id="MANUAL_CORRECTION",
-            )
-            new_value = {
-                "punch_record_id": str(record.id),
-                "punch_type": record.punch_type,
-                "effective_timestamp": self.corrected_timestamp.isoformat(),
-                "location": self.location.code,
-            }
-        else:
-            record = self.target_punch_record
-            old_value = {"effective_timestamp": record.effective_at.isoformat()}
-            record.effective_timestamp = self.corrected_timestamp
-            record.source = PunchSource.MANUAL_CORRECTION
-            record.save(update_fields=["effective_timestamp", "source"])
-            new_value = {"effective_timestamp": self.corrected_timestamp.isoformat()}
-
-        self.status = PunchCorrectionRequestStatus.APPROVED
-        self.save(update_fields=["status"])
-
-        AuditLog.objects.create(
-            actor=actor,
-            action_type=ActionType.MANUAL_PUNCH_CORRECTION,
-            content_type=ContentType.objects.get_for_model(PunchRecord),
-            object_id=record.id,
-            old_value=old_value,
-            new_value=new_value,
-            reason=self.reason,
-        )
+        apply_correction(correction=self, actor=actor)
 
     def on_rejected(self, actor=None):
         self.status = PunchCorrectionRequestStatus.REJECTED

@@ -1,5 +1,3 @@
-from django.contrib.contenttypes.models import ContentType
-from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -10,19 +8,14 @@ from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 from apps.accounts.permissions import IsManagerRole
 from apps.accounts.selectors import visible_employees_queryset
 from apps.approvals.mixins import SelfServiceRequestMixin
-from apps.attendance.anomalies import has_clock_drift, has_cross_location_punch_today
-from apps.attendance.devices import resolve_device_binding
-from apps.attendance.models import AnomalyReason, PunchCorrectionRequest, PunchRecord
+from apps.attendance.models import PunchCorrectionRequest, PunchRecord
 from apps.attendance.serializers import (
     PunchCorrectionRequestSerializer,
     PunchRecordReviewSerializer,
     PunchRecordSerializer,
     PunchRequestSerializer,
 )
-from apps.audit.models import ActionType, AuditLog
-from apps.locations.geofencing import check_punch_eligibility
-
-LOW_GPS_ACCURACY_THRESHOLD_METERS = 100
+from apps.attendance.services import MockLocationDetected, review_punch_anomaly, submit_punch
 
 
 class PunchView(APIView):
@@ -35,58 +28,10 @@ class PunchView(APIView):
         request_serializer.is_valid(raise_exception=True)
         data = request_serializer.validated_data
 
-        if data.get("is_mock_location"):
-            AuditLog.objects.create(
-                actor=request.user,
-                action_type=ActionType.MOCK_LOCATION_DETECTED,
-                content_type=ContentType.objects.get_for_model(employee.__class__),
-                object_id=employee.pk,
-                reason="偵測到模擬定位，打卡請求已拒絕。",
-                new_value={
-                    "device_id": data["device_id"],
-                    "location_id": str(data["location"].id),
-                },
-                ip_address=request.META.get("REMOTE_ADDR"),
-                user_agent=request.META.get("HTTP_USER_AGENT", ""),
-            )
+        try:
+            punch = submit_punch(employee=employee, actor=request.user, data=data, request=request)
+        except MockLocationDetected:
             return Response({"detail": "偵測到模擬定位，打卡已被拒絕並記錄。"}, status=400)
-
-        location = data["location"]
-        point = data["point"]
-        now = timezone.now()
-
-        eligibility = check_punch_eligibility(employee, location, point)
-        is_recognized_device, _ = resolve_device_binding(employee, data["device_id"])
-        accuracy = data.get("accuracy_meters")
-        device_timestamp = data.get("device_timestamp")
-
-        anomaly_reasons = []
-        if not eligibility.is_authorized_location:
-            anomaly_reasons.append(AnomalyReason.UNAUTHORIZED_LOCATION)
-        if not eligibility.is_within_fence:
-            anomaly_reasons.append(AnomalyReason.OUT_OF_FENCE)
-        if accuracy is not None and accuracy > LOW_GPS_ACCURACY_THRESHOLD_METERS:
-            anomaly_reasons.append(AnomalyReason.LOW_GPS_ACCURACY)
-        if not is_recognized_device:
-            anomaly_reasons.append(AnomalyReason.UNRECOGNIZED_DEVICE)
-        if has_clock_drift(device_timestamp, as_of=now):
-            anomaly_reasons.append(AnomalyReason.CLOCK_DRIFT)
-        if has_cross_location_punch_today(employee, location, as_of=now):
-            anomaly_reasons.append(AnomalyReason.CROSS_LOCATION)
-
-        punch = PunchRecord.objects.create(
-            employee=employee,
-            location=location,
-            punch_type=data["punch_type"],
-            point=point,
-            gps_accuracy_meters=accuracy,
-            device_id=data["device_id"],
-            device_timestamp=device_timestamp,
-            is_within_fence=eligibility.is_within_fence,
-            is_authorized_location=eligibility.is_authorized_location,
-            anomaly_reasons=anomaly_reasons,
-            is_anomaly=bool(anomaly_reasons),
-        )
 
         return Response(PunchRecordSerializer(punch).data, status=201)
 
@@ -127,20 +72,7 @@ class PunchRecordViewSet(ReadOnlyModelViewSet):
         serializer.is_valid(raise_exception=True)
         note = serializer.validated_data["note"]
 
-        record.is_reviewed = True
-        record.reviewed_by = request.user
-        record.reviewed_at = timezone.now()
-        record.review_note = note
-        record.save(update_fields=["is_reviewed", "reviewed_by", "reviewed_at", "review_note"])
-
-        AuditLog.objects.create(
-            actor=request.user,
-            action_type=ActionType.ANOMALY_REVIEWED,
-            content_type=ContentType.objects.get_for_model(PunchRecord),
-            object_id=record.id,
-            new_value={"anomaly_reasons": record.anomaly_reasons, "note": note},
-            reason=note,
-        )
+        record = review_punch_anomaly(record=record, actor=request.user, note=note, request=request)
 
         return Response(PunchRecordSerializer(record).data)
 

@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Count, Q, Sum
-from django.db.models.functions import Coalesce, TruncDate
+from django.db.models.functions import TruncDate
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -62,7 +62,7 @@ class MonthlyAttendanceReportView(APIView):
             row["employee_id"]: row
             for row in (
                 PunchRecord.objects.filter(employee_id__in=employee_ids)
-                .annotate(effective_dt=Coalesce("effective_timestamp", "timestamp"))
+                .annotate(effective_dt=PunchRecord.effective_at_expression())
                 .annotate(effective_day=TruncDate("effective_dt"))
                 .filter(effective_dt__year=year, effective_dt__month=month)
                 .values("employee_id")
