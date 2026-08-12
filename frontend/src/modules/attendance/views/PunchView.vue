@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { getDeviceId } from '../../../native/device'
 import { getCurrentPosition } from '../../../native/geolocation'
+import DataTable from '../../../shared/components/DataTable.vue'
 import * as attendanceApi from '../api'
 import { ANOMALY_LABELS } from '../constants'
 
@@ -15,8 +16,9 @@ const recentPunches = ref([])
 
 async function loadLocations() {
   try {
+    // /api/my-locations 回傳未分頁的純陣列，不是 { results: [...] }。
     const response = await attendanceApi.fetchMyLocations()
-    locations.value = response.data.results
+    locations.value = response.data
     if (locations.value.length === 1) {
       selectedLocationId.value = locations.value[0].id
     }
@@ -27,8 +29,9 @@ async function loadLocations() {
 
 async function loadRecentPunches() {
   try {
+    // /api/punch-records 是 Spring Data Page，內容在 .content，不是 .results。
     const response = await attendanceApi.fetchPunchRecords()
-    recentPunches.value = response.data.results.slice(0, 5)
+    recentPunches.value = response.data.content.slice(0, 5)
   } catch {
     // 最近紀錄僅供參考，載入失敗不影響打卡功能
   }
@@ -47,15 +50,15 @@ async function submitPunch(punchType) {
   try {
     const [position, deviceId] = await Promise.all([getCurrentPosition(), getDeviceId()])
     const response = await attendanceApi.submitPunch({
-      location: selectedLocationId.value,
-      punch_type: punchType,
+      locationId: selectedLocationId.value,
+      punchType,
       point: {
         type: 'Point',
         coordinates: [position.coords.longitude, position.coords.latitude],
       },
-      accuracy_meters: position.coords.accuracy,
-      device_id: deviceId,
-      device_timestamp: new Date().toISOString(),
+      accuracyMeters: position.coords.accuracy,
+      deviceId,
+      deviceTimestamp: new Date().toISOString(),
     })
     lastResult.value = response.data
     loadRecentPunches()
@@ -103,10 +106,10 @@ onMounted(() => {
       <p v-if="submitError" class="error-text">{{ submitError }}</p>
 
       <div v-if="lastResult" class="result">
-        <span v-if="!lastResult.is_anomaly" class="badge badge-approved">打卡成功</span>
+        <span v-if="!lastResult.anomaly" class="badge badge-approved">打卡成功</span>
         <span v-else class="badge badge-anomaly">打卡成功，但有異常標記</span>
-        <ul v-if="lastResult.anomaly_reasons?.length" class="reasons">
-          <li v-for="reason in lastResult.anomaly_reasons" :key="reason">
+        <ul v-if="lastResult.anomalyReasons?.length" class="reasons">
+          <li v-for="reason in lastResult.anomalyReasons" :key="reason">
             {{ ANOMALY_LABELS[reason] || reason }}
           </li>
         </ul>
@@ -115,26 +118,18 @@ onMounted(() => {
 
     <div class="card">
       <h2>最近打卡紀錄</h2>
-      <table v-if="recentPunches.length">
-        <thead>
-          <tr>
-            <th>時間</th>
-            <th>類型</th>
-            <th>狀態</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="record in recentPunches" :key="record.id">
-            <td>{{ new Date(record.timestamp).toLocaleString('zh-TW') }}</td>
-            <td>{{ record.punch_type === 'CLOCK_IN' ? '上班' : '下班' }}</td>
-            <td>
-              <span v-if="record.is_anomaly" class="badge badge-anomaly">異常</span>
-              <span v-else class="badge badge-approved">正常</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p v-else class="muted">尚無打卡紀錄。</p>
+      <DataTable
+        :columns="[{ key: 'timestamp', label: '時間' }, { key: 'punchType', label: '類型' }, { key: 'status', label: '狀態' }]"
+        :rows="recentPunches"
+        empty-text="尚無打卡紀錄。"
+      >
+        <template #cell-timestamp="{ row }">{{ new Date(row.timestamp).toLocaleString('zh-TW') }}</template>
+        <template #cell-punchType="{ row }">{{ row.punchType === 'CLOCK_IN' ? '上班' : '下班' }}</template>
+        <template #cell-status="{ row }">
+          <span v-if="row.anomaly" class="badge badge-anomaly">異常</span>
+          <span v-else class="badge badge-approved">正常</span>
+        </template>
+      </DataTable>
     </div>
   </div>
 </template>

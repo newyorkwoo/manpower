@@ -123,7 +123,9 @@ public class PunchService {
         return new PunchResponse(
                 record.getId(),
                 record.getEmployee().getId(),
+                record.getEmployee().getName(),
                 record.getLocation().getId(),
+                record.getLocation().getName(),
                 record.getPunchType(),
                 record.getTimestamp(),
                 record.getEffectiveTimestamp(),
@@ -137,6 +139,7 @@ public class PunchService {
                 record.isAnomaly(),
                 record.isReviewed(),
                 record.getReviewedAt(),
+                record.getReviewedBy() == null ? null : record.getReviewedBy().getEmployeeNo(),
                 record.getReviewNote());
     }
 }

@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import DataTable from '../../../shared/components/DataTable.vue'
 import { useApiError } from '../../../shared/composables/useApiError'
 import * as attendanceApi from '../api'
 import { ANOMALY_LABELS } from '../constants'
@@ -13,13 +14,13 @@ const { error: actionError, setFromError } = useApiError('操作失敗，請稍�
 const notes = ref({})
 
 async function loadPending() {
-  const response = await attendanceApi.fetchPunchRecords({ is_anomaly: true, is_reviewed: false })
-  pending.value = response.data.results
+  const response = await attendanceApi.fetchPunchRecords({ isAnomaly: true, isReviewed: false })
+  pending.value = response.data.content
 }
 
 async function loadReviewed() {
-  const response = await attendanceApi.fetchPunchRecords({ is_anomaly: true, is_reviewed: true })
-  reviewed.value = response.data.results.slice(0, 10)
+  const response = await attendanceApi.fetchPunchRecords({ isAnomaly: true, isReviewed: true })
+  reviewed.value = response.data.content.slice(0, 10)
 }
 
 async function loadAll() {
@@ -61,15 +62,15 @@ onMounted(loadAll)
       <div v-else class="stack">
         <div v-for="record in pending" :key="record.id" class="item card">
           <div class="item-header">
-            <strong>{{ record.employee_display }}</strong>
-            <span class="muted">{{ record.location_display }}</span>
+            <strong>{{ record.employeeName }}</strong>
+            <span class="muted">{{ record.locationName }}</span>
           </div>
           <p class="muted">
             {{ new Date(record.timestamp).toLocaleString('zh-TW') }} ·
-            {{ record.punch_type === 'CLOCK_IN' ? '上班' : '下班' }}
+            {{ record.punchType === 'CLOCK_IN' ? '上班' : '下班' }}
           </p>
           <ul class="reasons">
-            <li v-for="reason in record.anomaly_reasons" :key="reason">
+            <li v-for="reason in record.anomalyReasons" :key="reason">
               {{ ANOMALY_LABELS[reason] || reason }}
             </li>
           </ul>
@@ -87,27 +88,21 @@ onMounted(loadAll)
 
     <div class="card">
       <h2>近期已審閱紀錄</h2>
-      <table v-if="reviewed.length">
-        <thead>
-          <tr>
-            <th>員工</th>
-            <th>打卡時間</th>
-            <th>審閱時間</th>
-            <th>審閱人</th>
-            <th>備註</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="record in reviewed" :key="record.id">
-            <td>{{ record.employee_display }}</td>
-            <td>{{ new Date(record.timestamp).toLocaleString('zh-TW') }}</td>
-            <td>{{ new Date(record.reviewed_at).toLocaleString('zh-TW') }}</td>
-            <td>{{ record.reviewed_by_display }}</td>
-            <td>{{ record.review_note || '—' }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p v-else class="muted">尚無已審閱紀錄。</p>
+      <DataTable
+        :columns="[
+          { key: 'employeeName', label: '員工' },
+          { key: 'timestamp', label: '打卡時間' },
+          { key: 'reviewedAt', label: '審閱時間' },
+          { key: 'reviewedByEmployeeNo', label: '審閱人' },
+          { key: 'reviewNote', label: '備註' },
+        ]"
+        :rows="reviewed"
+        empty-text="尚無已審閱紀錄。"
+      >
+        <template #cell-timestamp="{ row }">{{ new Date(row.timestamp).toLocaleString('zh-TW') }}</template>
+        <template #cell-reviewedAt="{ row }">{{ new Date(row.reviewedAt).toLocaleString('zh-TW') }}</template>
+        <template #cell-reviewNote="{ row }">{{ row.reviewNote || '—' }}</template>
+      </DataTable>
     </div>
   </div>
 </template>
