@@ -1,13 +1,14 @@
+"""純計算：勞基法第 38 條特休天數公式。
+
+刻意不在這裡寫入 LeaveBalance（過去的 sync_annual_leave_balances 曾經放在這裡，
+需要 lazy import apps.leave.models 才能寫入 leave app 擁有的表，是擁有權倒置——
+compliance 該做的只有「算出數字」，寫入動作屬於 apps.leave.services，已搬過去）。
+"""
+
 from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
 from django.utils import timezone
-
-ANNUAL_LEAVE_TYPE_CODE = "ANNUAL"
-
-
-class AnnualLeaveTypeNotConfigured(Exception):
-    """尚未於假別主檔建立代碼為 ANNUAL 的特休假別。"""
 
 
 def annual_leave_days_for_whole_years(whole_years: int) -> Decimal:
@@ -50,28 +51,3 @@ def annual_leave_periods(hire_date, as_of=None):
         whole_years += 1
 
     return periods
-
-
-def sync_annual_leave_balances(employee, as_of=None):
-    """依 annual_leave_periods 的計算結果補齊員工的特休餘額紀錄。
-    只新增缺少的區間，不覆蓋既有紀錄（避免蓋掉已使用天數或人工調整過的餘額）。"""
-    from apps.leave.models import LeaveBalance, LeaveType
-
-    try:
-        leave_type = LeaveType.objects.get(code=ANNUAL_LEAVE_TYPE_CODE)
-    except LeaveType.DoesNotExist as exc:
-        raise AnnualLeaveTypeNotConfigured(
-            f"找不到代碼為 {ANNUAL_LEAVE_TYPE_CODE} 的假別，請先於假別主檔建立特休假別。"
-        ) from exc
-
-    created = []
-    for period_start, period_end, days in annual_leave_periods(employee.hire_date, as_of=as_of):
-        balance, was_created = LeaveBalance.objects.get_or_create(
-            employee=employee,
-            leave_type=leave_type,
-            period_start=period_start,
-            defaults={"period_end": period_end, "granted_days": days},
-        )
-        if was_created:
-            created.append(balance)
-    return created

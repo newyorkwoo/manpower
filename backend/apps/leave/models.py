@@ -6,7 +6,6 @@ from django.db.models import F, Q
 from apps.common.fields import EncryptedTextField
 from apps.common.models import TimeStampedModel, UUIDModel
 from apps.compliance.overtime_pay import DayType, overtime_pay_multiplier_breakdown
-from apps.compliance.workdays import count_working_days
 
 
 class LeaveType(UUIDModel, TimeStampedModel):
@@ -97,26 +96,26 @@ class LeaveRequest(UUIDModel, TimeStampedModel):
         ]
 
     def save(self, *args, **kwargs):
-        self.days = Decimal(count_working_days(self.start_date, self.end_date, self.employee.legal_entity_id))
+        # lazy import 避免循環 import：apps.leave.services 在模組層級 import 這個
+        # models 模組（services 操作 model 是預期方向），models 只在方法內部
+        # 才需要用到 services 的計算函式，dodge 掉 import 時的循環依賴。
+        from apps.leave.services import count_leave_days
+
+        self.days = Decimal(count_leave_days(self.start_date, self.end_date, self.employee.legal_entity_id))
         super().save(*args, **kwargs)
 
     def on_approved(self, actor=None):
-        self.status = LeaveRequestStatus.APPROVED
-        self.save(update_fields=["status"])
-        balance = LeaveBalance.objects.filter(
-            employee=self.employee,
-            leave_type=self.leave_type,
-            period_start__lte=self.start_date,
-            period_end__gte=self.start_date,
-        ).first()
-        # 找不到對應假別餘額紀錄時仍放行核准，餘額額度是否足夠屬於第 7 階段法規引擎要補上的檢核
-        if balance is not None:
-            balance.used_days = F("used_days") + self.days
-            balance.save(update_fields=["used_days"])
+        # 實際的餘額檢查+扣除邏輯搬到 apps.leave.services.approve_leave_request，
+        # 這裡只保留委派（apps.approvals 透過 apps.common.protocols.Approvable
+        # 呼叫 on_approved，這個方法本身必須留在模型上）。
+        from apps.leave.services import approve_leave_request
+
+        approve_leave_request(leave_request=self, actor=actor)
 
     def on_rejected(self, actor=None):
-        self.status = LeaveRequestStatus.REJECTED
-        self.save(update_fields=["status"])
+        from apps.leave.services import reject_leave_request
+
+        reject_leave_request(leave_request=self, actor=actor)
 
     @property
     def approval_summary(self):

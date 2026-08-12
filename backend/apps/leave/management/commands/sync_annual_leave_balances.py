@@ -1,13 +1,13 @@
 from django.core.management.base import BaseCommand
 
-from apps.compliance.leave_accrual import AnnualLeaveTypeNotConfigured, sync_annual_leave_balances
 from apps.employees.models import Employee, EmploymentStatus
+from apps.leave.services import AnnualLeaveTypeNotConfigured, sync_annual_leave_balances
 
 
 class Command(BaseCommand):
     help = (
         "依到職週年制計算並補齊所有在職員工的特休餘額（僅新增缺少的區間，不覆蓋既有紀錄）。"
-        "目前尚無排程系統（Celery 等），需手動或另行排 cron 定期執行。"
+        "Phase 8 起也可透過 Celery beat 排程執行，這個指令保留作為手動操作的薄包裝。"
     )
 
     def handle(self, *args, **options):

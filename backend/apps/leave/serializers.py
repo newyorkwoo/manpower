@@ -1,8 +1,8 @@
 from rest_framework import serializers
 
 from apps.approvals.models import ApprovalStepStatus
-from apps.compliance.workdays import count_working_days
 from apps.leave.models import LeaveRequest, LeaveRequestStatus, LeaveType, OvertimeRequest
+from apps.leave.services import count_leave_days
 
 
 class LeaveTypeSerializer(serializers.ModelSerializer):
@@ -48,7 +48,7 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"detail": "結束日期不可早於起始日期。"})
             request = self.context.get("request")
             employee = getattr(request.user, "employee", None) if request else None
-            if employee is not None and count_working_days(start, end, employee.legal_entity_id) <= 0:
+            if employee is not None and count_leave_days(start, end, employee.legal_entity_id) <= 0:
                 raise serializers.ValidationError({"detail": "所選期間內沒有需請假的工作日（皆為例假、休息日或國定假日）。"})
         return attrs
 

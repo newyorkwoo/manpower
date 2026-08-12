@@ -6,9 +6,9 @@ from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
 from apps.accounts.selectors import visible_employees_queryset
 from apps.approvals.mixins import SelfServiceRequestMixin
-from apps.compliance.workdays import count_working_days
 from apps.leave.models import LeaveRequest, LeaveType, OvertimeRequest
 from apps.leave.serializers import LeaveRequestSerializer, LeaveTypeSerializer, OvertimeRequestSerializer
+from apps.leave.services import count_leave_days
 
 
 class LeaveTypeViewSet(ReadOnlyModelViewSet):
@@ -38,7 +38,7 @@ class LeaveRequestViewSet(SelfServiceRequestMixin, ModelViewSet):
         employee = getattr(request.user, "employee", None)
         if employee is None:
             raise ValidationError({"detail": "此帳號未關聯員工主檔。"})
-        return Response({"days": count_working_days(start, end, employee.legal_entity_id)})
+        return Response({"days": count_leave_days(start, end, employee.legal_entity_id)})
 
 
 class OvertimeRequestViewSet(SelfServiceRequestMixin, ModelViewSet):
