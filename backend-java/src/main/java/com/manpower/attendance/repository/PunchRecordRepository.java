@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,4 +51,17 @@ public interface PunchRecordRepository extends JpaRepository<PunchRecord, UUID>,
                     """,
             nativeQuery = true)
     List<Object[]> monthlyPunchStats(@Param("employeeIds") List<UUID> employeeIds, @Param("year") int year, @Param("month") int month);
+
+    long countByTimestampBefore(OffsetDateTime cutoff);
+
+    /**
+     * A punch still referenced by a PunchCorrectionRequest.targetPunchRecord (default
+     * Postgres FK behavior, no ON DELETE clause -- matches the Django project's
+     * on_delete=PROTECT) makes this whole bulk DELETE fail atomically, same as
+     * Django's collector-based delete raising ProtectedError before touching any row.
+     * See RetentionPurgeService for how the caller handles that.
+     */
+    @Modifying
+    @Query("DELETE FROM PunchRecord p WHERE p.timestamp < :cutoff")
+    long deleteByTimestampBefore(@Param("cutoff") OffsetDateTime cutoff);
 }
