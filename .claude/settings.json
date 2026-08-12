@@ -35,7 +35,11 @@
       "Bash(git restore *)",
       "Bash(rm -f /Users/steven/Documents/myproject/manpower/backend/celerybeat-schedule*)",
       "Bash(curl -s -X POST http://localhost:8000/api/auth/token/ -H \"Content-Type: application/json\" -d '{\"employee_no\":\"SMOKE001\",\"password\":\"smoke-test-pw-123\"}')",
-      "Bash(git -C /Users/steven/Documents/myproject/manpower rm -q backend/apps/compliance/management/commands/sync_annual_leave_balances.py)"
+      "Bash(git -C /Users/steven/Documents/myproject/manpower rm -q backend/apps/compliance/management/commands/sync_annual_leave_balances.py)",
+      "Bash(docker compose stop worker beat 2>&1 | tail -5 *)"
+    ],
+    "additionalDirectories": [
+      "/Users/steven/Documents/myproject/manpower/backend"
     ]
   }
 }

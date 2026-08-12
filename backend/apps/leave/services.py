@@ -100,6 +100,18 @@ def sync_annual_leave_balances(employee, as_of=None):
     return created
 
 
+def sync_annual_leave_balances_for_all_active_employees():
+    """供 management command（手動操作）與 Celery beat 排程（apps.leave.tasks）
+    共用的迴圈邏輯，避免兩處各自重複一份「找出所有在職員工、逐一同步特休餘額」。"""
+    from apps.employees.models import Employee, EmploymentStatus
+
+    total_created = 0
+    for employee in Employee.objects.filter(employment_status=EmploymentStatus.ACTIVE):
+        created = sync_annual_leave_balances(employee)
+        total_created += len(created)
+    return total_created
+
+
 def adjust_leave_balance(*, balance, granted_days=None, used_days=None, actor=None, reason="", request=None):
     """管理者手動調整假別餘額（非核准觸發的異動路徑）。目前 Django Admin 的
     LeaveBalanceAdmin 直接編輯欄位、透過 AuditedAdminMixin 自動稽核，

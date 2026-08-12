@@ -21,7 +21,10 @@ def test_rotate_encryption_key_re_encrypts_existing_rows_under_new_key():
     old_key = settings.FIELD_ENCRYPTION_KEY
     new_key = Fernet.generate_key().decode()
 
-    call_command("rotate_encryption_key", "--old-key", old_key, "--new-key", new_key, stdout=StringIO())
+    # 用 keyword 參數而非 CLI 風格的字串傳給 call_command，繞過 argparse 的 tokenize——
+    # Fernet.generate_key() 產出的 urlsafe-base64 金鑰偶爾會以 "-" 開頭（約 1/64 機率），
+    # 若照 CLI 字串傳遞會被 argparse 誤判成另一個旗標，造成間歇性失敗。
+    call_command("rotate_encryption_key", old_key=old_key, new_key=new_key, stdout=StringIO())
 
     raw_value = _raw_national_id(employee.pk)
     assert Fernet(new_key.encode()).decrypt(raw_value.encode()).decode() == "A123456789"
@@ -36,9 +39,7 @@ def test_rotate_encryption_key_dry_run_does_not_modify_data():
     new_key = Fernet.generate_key().decode()
     raw_before = _raw_national_id(employee.pk)
 
-    call_command(
-        "rotate_encryption_key", "--old-key", old_key, "--new-key", new_key, "--dry-run", stdout=StringIO()
-    )
+    call_command("rotate_encryption_key", old_key=old_key, new_key=new_key, dry_run=True, stdout=StringIO())
 
     assert _raw_national_id(employee.pk) == raw_before
     assert Fernet(old_key.encode()).decrypt(raw_before.encode()).decode() == "A123456789"

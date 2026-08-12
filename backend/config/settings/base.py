@@ -2,6 +2,7 @@ import datetime
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -149,10 +150,20 @@ RETENTION_PUNCH_RECORD_YEARS = env.int("RETENTION_PUNCH_RECORD_YEARS", default=5
 RETENTION_AUDIT_LOG_YEARS = env.int("RETENTION_AUDIT_LOG_YEARS", default=5)
 
 # Celery（見 rewrite 計畫 Phase 0/8）：worker/beat 用同一個 Redis 當 broker 與
-# result backend，本地開發足夠；CELERY_BEAT_SCHEDULE 先留空，Phase 8 才會填入
-# 特休餘額同步、保存期限清除等真正的排程任務。
+# result backend，本地開發足夠。兩個排程任務都排在離峰時段（凌晨），彼此錯開
+# 避免同時對資料庫造成負載；rotate_encryption_key 刻意不排程，維持手動觸發
+# （見 rewrite 計畫「明確不做的事」：金鑰輪替需要人工協調，不適合無人值守自動執行）。
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://redis:6379/0")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://redis:6379/0")
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
-CELERY_BEAT_SCHEDULE = {}
+CELERY_BEAT_SCHEDULE = {
+    "purge-expired-records-nightly": {
+        "task": "common.purge_expired_records",
+        "schedule": crontab(hour=3, minute=0),
+    },
+    "sync-annual-leave-balances-nightly": {
+        "task": "leave.sync_annual_leave_balances",
+        "schedule": crontab(hour=2, minute=0),
+    },
+}
