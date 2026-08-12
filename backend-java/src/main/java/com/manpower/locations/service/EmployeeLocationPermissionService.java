@@ -1,0 +1,91 @@
+package com.manpower.locations.service;
+
+import com.manpower.common.audit.ActionType;
+import com.manpower.common.audit.AuditService;
+import com.manpower.common.exception.ResourceNotFoundException;
+import com.manpower.employees.entity.Employee;
+import com.manpower.employees.repository.EmployeeRepository;
+import com.manpower.locations.dto.EmployeeLocationPermissionRequest;
+import com.manpower.locations.entity.EmployeeLocationPermission;
+import com.manpower.locations.entity.Location;
+import com.manpower.locations.entity.LocationGroupPermission;
+import com.manpower.locations.repository.EmployeeLocationPermissionRepository;
+import com.manpower.locations.repository.LocationGroupPermissionRepository;
+import com.manpower.locations.repository.LocationRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The API-side write path for EmployeeLocationPermission previously had no audit
+ * trail at all while Django Admin did (via AuditedAdminMixin) -- this service closes
+ * that gap, matching the Django project's own fix for the same issue.
+ */
+@Service
+public class EmployeeLocationPermissionService {
+
+    private final EmployeeLocationPermissionRepository employeeLocationPermissionRepository;
+    private final EmployeeRepository employeeRepository;
+    private final LocationRepository locationRepository;
+    private final LocationGroupPermissionRepository locationGroupPermissionRepository;
+    private final LocationService locationService;
+    private final AuditService auditService;
+
+    public EmployeeLocationPermissionService(
+            EmployeeLocationPermissionRepository employeeLocationPermissionRepository,
+            EmployeeRepository employeeRepository,
+            LocationRepository locationRepository,
+            LocationGroupPermissionRepository locationGroupPermissionRepository,
+            LocationService locationService,
+            AuditService auditService) {
+        this.employeeLocationPermissionRepository = employeeLocationPermissionRepository;
+        this.employeeRepository = employeeRepository;
+        this.locationRepository = locationRepository;
+        this.locationGroupPermissionRepository = locationGroupPermissionRepository;
+        this.locationService = locationService;
+        this.auditService = auditService;
+    }
+
+    @Transactional
+    public EmployeeLocationPermission grant(
+            UUID actorUserId, EmployeeLocationPermissionRequest request, HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findById(request.employeeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found: " + request.employeeId()));
+        Location location = locationRepository.findById(request.locationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Location not found: " + request.locationId()));
+
+        // Scope check runs against the EMPLOYEE's legal entity, not the location's --
+        // an admin must be authorized over the person being granted access, mirroring
+        // the Django project's validate_employee_location_permission_scope.
+        locationService.validateLocationLegalEntityScope(actorUserId, employee.getLegalEntity().getId());
+
+        EmployeeLocationPermission permission =
+                new EmployeeLocationPermission(employee, location, request.permissionSource(), request.grantType());
+        permission.setPrimary(request.primary());
+        if (request.sourceGroupPermissionId() != null) {
+            LocationGroupPermission source = locationGroupPermissionRepository.findById(request.sourceGroupPermissionId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Location group permission not found: " + request.sourceGroupPermissionId()));
+            permission.setSourceGroupPermission(source);
+        }
+        permission = employeeLocationPermissionRepository.save(permission);
+
+        auditService.record(
+                actorUserId,
+                ActionType.LOCATION_PERMISSION_CHANGE,
+                "EmployeeLocationPermission",
+                permission.getId(),
+                null,
+                Map.of(
+                        "employeeId", employee.getId().toString(),
+                        "locationId", location.getId().toString(),
+                        "grantType", permission.getGrantType().name(),
+                        "permissionSource", permission.getPermissionSource().name()),
+                "",
+                httpRequest);
+
+        return permission;
+    }
+}
