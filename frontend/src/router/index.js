@@ -23,6 +23,12 @@ const routes = [
       ...reportsRoutes,
     ],
   },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('../shared/views/NotFoundView.vue'),
+    meta: { public: true },
+  },
 ]
 
 const router = createRouter({
