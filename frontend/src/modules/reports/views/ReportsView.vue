@@ -18,37 +18,37 @@ const yearMonthFilters = [
 ]
 
 const monthlyAttendanceColumns = [
-  { key: 'employee_no', label: '員工編號' },
+  { key: 'employeeNo', label: '員工編號' },
   { key: 'name', label: '姓名' },
   { key: 'department', label: '部門' },
-  { key: 'work_days', label: '出勤天數' },
-  { key: 'anomaly_count', label: '異常次數' },
-  { key: 'overtime_hours', label: '加班時數' },
-  { key: 'leave_days', label: '請假天數' },
+  { key: 'workDays', label: '出勤天數' },
+  { key: 'anomalyCount', label: '異常次數' },
+  { key: 'overtimeHours', label: '加班時數' },
+  { key: 'leaveDays', label: '請假天數' },
 ]
 
 const overtimePayrollColumns = [
-  { key: 'employee_no', label: '員工編號' },
+  { key: 'employeeNo', label: '員工編號' },
   { key: 'name', label: '姓名' },
   { key: 'date', label: '日期' },
-  { key: 'start_time', label: '時間', format: (_, row) => `${row.start_time} ~ ${row.end_time}` },
+  { key: 'startTime', label: '時間', format: (_, row) => `${row.startTime} ~ ${row.endTime}` },
   { key: 'hours', label: '時數' },
-  { key: 'day_type', label: '日別' },
-  { key: 'total_pay_multiplier', label: '費率倍數' },
+  { key: 'dayType', label: '日別' },
+  { key: 'totalPayMultiplier', label: '費率倍數' },
 ]
 
 const leaveBalanceColumns = [
-  { key: 'employee_no', label: '員工編號' },
+  { key: 'employeeNo', label: '員工編號' },
   { key: 'name', label: '姓名' },
-  { key: 'leave_type', label: '假別' },
-  { key: 'period_start', label: '期間', format: (_, row) => `${row.period_start} ~ ${row.period_end}` },
-  { key: 'granted_days', label: '核發天數' },
-  { key: 'used_days', label: '已用天數' },
-  { key: 'remaining_days', label: '剩餘天數' },
+  { key: 'leaveType', label: '假別' },
+  { key: 'periodStart', label: '期間', format: (_, row) => `${row.periodStart} ~ ${row.periodEnd}` },
+  { key: 'grantedDays', label: '核發天數' },
+  { key: 'usedDays', label: '已用天數' },
+  { key: 'remainingDays', label: '剩餘天數' },
 ]
 
 const asOfFilter = [
-  { key: 'as_of', label: '查詢基準日', type: 'date', default: () => new Date().toISOString().slice(0, 10) },
+  { key: 'asOf', label: '查詢基準日', type: 'date', default: () => new Date().toISOString().slice(0, 10) },
 ]
 </script>
 
@@ -73,7 +73,7 @@ const asOfFilter = [
       :endpoint="REPORT_ENDPOINTS.monthlyAttendance"
       :columns="monthlyAttendanceColumns"
       :filters="yearMonthFilters"
-      row-key="employee_id"
+      row-key="employeeId"
       export-filename-prefix="monthly-attendance"
     />
     <ReportPanel
