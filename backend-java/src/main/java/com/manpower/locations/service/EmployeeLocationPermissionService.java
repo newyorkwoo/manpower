@@ -15,6 +15,7 @@ import com.manpower.locations.repository.LocationRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +49,16 @@ public class EmployeeLocationPermissionService {
         this.auditService = auditService;
     }
 
+    /**
+     * Clears the WHOLE authorized-locations cache rather than the one (employee,
+     * location) entry this grant affects -- GeofencingService's cache uses Spring's
+     * default composite key (employeeId, locationId, asOf), and asOf is "today"
+     * evaluated at read time, so there's no fixed key to evict precisely from write-side
+     * code. Grants are low-frequency compared to punches, so clearing the whole
+     * (small, 20s-TTL) cache on a write is cheap; reconstructing the exact key isn't
+     * worth the complexity it would add here.
+     */
+    @CacheEvict(cacheNames = "authorized-locations", allEntries = true)
     @Transactional
     public EmployeeLocationPermission grant(
             UUID actorUserId, EmployeeLocationPermissionRequest request, HttpServletRequest httpRequest) {

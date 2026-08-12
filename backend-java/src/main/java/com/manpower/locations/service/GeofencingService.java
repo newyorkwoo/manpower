@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.locationtech.jts.geom.Point;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -47,7 +48,17 @@ public class GeofencingService {
         return locationRepository.isWithinPolygonFence(location.getId(), point);
     }
 
-    /** Narrow, single-location check -- the punch hot path's authorization query. */
+    /**
+     * Narrow, single-location check -- the punch hot path's authorization query.
+     * Cached with a short TTL (application.yml: 20s) rather than left uncached: this
+     * near-static data was being recomputed from Postgres on every single punch in the
+     * Django project. Deliberate tradeoff -- see the class javadoc on
+     * {@code EmployeeLocationPermissionService.grant} for the eviction side of this.
+     * Across horizontally-scaled replicas, a permission change is visible immediately
+     * on the replica that made it and within the TTL window on the others; this
+     * eventual-consistency gap is accepted deliberately, not an oversight.
+     */
+    @Cacheable(cacheNames = "authorized-locations")
     public boolean hasActiveLocationPermission(UUID employeeId, UUID locationId, LocalDate asOf) {
         List<EmployeeLocationPermission> permissions =
                 employeeLocationPermissionRepository.findActiveForEmployeeAndLocation(employeeId, locationId, asOf);
