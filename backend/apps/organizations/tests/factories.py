@@ -31,3 +31,4 @@ class JobGroupFactory(factory.django.DjangoModelFactory):
 
     code = factory.Sequence(lambda n: f"JG{n:03d}")
     name = factory.Faker("job")
+    effective_from = datetime.date(2020, 1, 1)

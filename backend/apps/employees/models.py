@@ -1,5 +1,6 @@
 from django.db import models
 
+from apps.common.blind_index import compute_blind_index
 from apps.common.fields import EncryptedCharField
 from apps.common.models import TimeStampedModel, UUIDModel
 
@@ -45,8 +46,13 @@ class Employee(UUIDModel, TimeStampedModel):
     )
     name = models.CharField("姓名", max_length=255)
     # 身分證字號使用 Fernet 加密於資料庫層儲存；加密為非確定性（每次加密結果不同），
-    # 因此不對此欄位加 unique 約束，唯一性檢查需在應用層對明文比對。
+    # 因此不能直接對此欄位加 unique 約束。national_id_index 是對應的盲索引
+    # （見 apps.common.blind_index），save() 時自動計算，讓唯一性檢查真正落地在
+    # DB 層級，而不是過去完全沒有實作的「應用層比對」。
     national_id = EncryptedCharField("身分證字號", max_length=10)
+    national_id_index = models.CharField(
+        "身分證字號盲索引", max_length=64, unique=True, editable=False, db_index=False
+    )
     hire_date = models.DateField("到職日")
     termination_date = models.DateField("離職日", null=True, blank=True)
     employment_status = models.CharField(
@@ -65,3 +71,7 @@ class Employee(UUIDModel, TimeStampedModel):
 
     def __str__(self):
         return f"{self.employee_no} {self.name}"
+
+    def save(self, *args, **kwargs):
+        self.national_id_index = compute_blind_index(self.national_id)
+        super().save(*args, **kwargs)

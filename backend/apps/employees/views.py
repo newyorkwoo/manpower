@@ -1,13 +1,9 @@
-from rest_framework.viewsets import ReadOnlyModelViewSet
-
 from apps.accounts.selectors import visible_employees_queryset
+from apps.common.viewsets import ScopedReadOnlyModelViewSet
 from apps.employees.serializers import EmployeeSerializer
 
 
-class EmployeeViewSet(ReadOnlyModelViewSet):
+class EmployeeViewSet(ScopedReadOnlyModelViewSet):
     serializer_class = EmployeeSerializer
-
-    def get_queryset(self):
-        return visible_employees_queryset(self.request.user).select_related(
-            "legal_entity", "department", "job_group", "manager"
-        )
+    scope_selector = staticmethod(visible_employees_queryset)
+    select_related_fields = ("legal_entity", "department", "job_group", "manager")

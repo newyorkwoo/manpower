@@ -1,6 +1,6 @@
 from django.db import connection, models
 
-from apps.common.models import EffectiveDateModel, EffectiveDateQuerySet, TimeStampedModel, UUIDModel
+from apps.common.models import EffectiveDateModel, EffectiveDateQuerySet
 
 
 class LegalEntity(EffectiveDateModel):
@@ -71,13 +71,19 @@ class Department(EffectiveDateModel):
         return f"{self.code} {self.name}"
 
 
-class JobGroup(UUIDModel, TimeStampedModel):
+class JobGroup(EffectiveDateModel):
+    """過去是 UUIDModel+TimeStampedModel（沒有 effective_from/to），與
+    LegalEntity/Department/Location 等其餘可被角色範圍或地點授權引用的主檔
+    採用不同的時間建模方式，屬於不一致的技術債。改為 EffectiveDateModel，
+    讓職務群組也能比照其他主檔用日期區間表示生效/失效，而不需要額外的
+    is_active 之外的欄位。"""
+
     code = models.CharField("代碼", max_length=32, unique=True)
     name = models.CharField("名稱", max_length=255)
     description = models.TextField("說明", blank=True)
     is_active = models.BooleanField("啟用中", default=True)
 
-    class Meta:
+    class Meta(EffectiveDateModel.Meta):
         verbose_name = "職務群組"
         verbose_name_plural = "職務群組"
 
