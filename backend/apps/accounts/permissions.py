@@ -1,7 +1,7 @@
 from rest_framework.permissions import BasePermission
 
 from apps.accounts.models import Role
-from apps.accounts.scoping import active_role_assignments
+from apps.accounts.selectors import active_role_assignments
 
 
 class IsAdminRole(BasePermission):

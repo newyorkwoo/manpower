@@ -1,6 +1,6 @@
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
-from apps.accounts.scoping import visible_employees_queryset
+from apps.accounts.selectors import visible_employees_queryset
 from apps.employees.serializers import EmployeeSerializer
 
 

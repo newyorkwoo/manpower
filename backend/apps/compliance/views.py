@@ -2,7 +2,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.viewsets import ModelViewSet
 
 from apps.accounts.permissions import IsAdminRole
-from apps.accounts.scoping import admin_legal_entity_scope, visible_employees_queryset
+from apps.accounts.selectors import admin_legal_entity_scope, visible_employees_queryset
 from apps.compliance.models import DataSubjectRequest, Holiday
 from apps.compliance.serializers import DataSubjectRequestSerializer, HolidaySerializer
 

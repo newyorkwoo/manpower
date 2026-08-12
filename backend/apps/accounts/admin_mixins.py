@@ -1,4 +1,4 @@
-from apps.accounts.scoping import visible_employees_queryset
+from apps.accounts.selectors import visible_employees_queryset
 
 
 class EmployeeScopedAdminMixin:

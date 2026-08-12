@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsManagerRole
-from apps.accounts.scoping import visible_employees_queryset
+from apps.accounts.selectors import visible_employees_queryset
 from apps.attendance.models import PunchRecord, PunchType
 from apps.audit.models import ActionType, AuditLog
 from apps.leave.models import LeaveBalance, LeaveRequest, LeaveRequestStatus, OvertimeRequest, OvertimeRequestStatus

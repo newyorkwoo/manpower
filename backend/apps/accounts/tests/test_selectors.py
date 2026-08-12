@@ -3,7 +3,7 @@ import datetime
 import pytest
 
 from apps.accounts.models import Role, ScopeType
-from apps.accounts.scoping import visible_employees_queryset
+from apps.accounts.selectors import visible_employees_queryset
 from apps.accounts.tests.factories import RoleAssignmentFactory, UserFactory
 from apps.employees.tests.factories import EmployeeFactory
 from apps.organizations.tests.factories import DepartmentFactory, LegalEntityFactory

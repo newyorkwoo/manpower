@@ -1,10 +1,11 @@
 import datetime
 
 import pytest
+from django.db import IntegrityError, transaction
 
 from apps.accounts.models import Role, RoleAssignment, ScopeType
 from apps.accounts.tests.factories import RoleAssignmentFactory, UserFactory
-from apps.organizations.tests.factories import DepartmentFactory
+from apps.organizations.tests.factories import DepartmentFactory, LegalEntityFactory
 
 
 @pytest.mark.django_db
@@ -39,3 +40,42 @@ def test_current_role_assignment_without_end_date_is_active():
     active_roles = RoleAssignment.objects.active(as_of=datetime.date(2024, 1, 1)).filter(user=user)
 
     assert active_roles.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "scope_type, extra",
+    [
+        (ScopeType.COMPANY_WIDE, {}),
+        (ScopeType.SELF, {}),
+        (ScopeType.LEGAL_ENTITY, {"legal_entity": True}),
+        (ScopeType.DEPARTMENT, {"department": True}),
+    ],
+)
+def test_role_assignment_accepts_scope_matching_target(scope_type, extra):
+    kwargs = {}
+    if extra.get("legal_entity"):
+        kwargs["legal_entity"] = LegalEntityFactory()
+    if extra.get("department"):
+        kwargs["department"] = DepartmentFactory()
+
+    RoleAssignmentFactory(scope_type=scope_type, **kwargs)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "scope_type, kwargs_factory",
+    [
+        # DEPARTMENT 範圍卻沒有指定部門——過去完全沒有 DB 約束擋下這種不一致狀態。
+        (ScopeType.DEPARTMENT, lambda: {}),
+        # LEGAL_ENTITY 範圍卻沒有指定法人。
+        (ScopeType.LEGAL_ENTITY, lambda: {}),
+        # COMPANY_WIDE 範圍卻夾帶了部門——語意上應該是全公司範圍，不該有部門限定。
+        (ScopeType.COMPANY_WIDE, lambda: {"department": DepartmentFactory()}),
+        # SELF 範圍卻夾帶了法人。
+        (ScopeType.SELF, lambda: {"legal_entity": LegalEntityFactory()}),
+    ],
+)
+def test_role_assignment_rejects_scope_mismatched_with_target(scope_type, kwargs_factory):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RoleAssignmentFactory(scope_type=scope_type, **kwargs_factory())

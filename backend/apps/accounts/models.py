@@ -4,6 +4,8 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
 
+from django.db.models import Q
+
 from apps.accounts.managers import UserManager
 from apps.common.fields import EncryptedCharField
 from apps.common.models import EffectiveDateModel
@@ -94,6 +96,21 @@ class RoleAssignment(EffectiveDateModel):
     class Meta(EffectiveDateModel.Meta):
         verbose_name = "角色指派"
         verbose_name_plural = "角色指派"
+        # scope_type 與 legal_entity/department 該填哪個欄位過去只靠慣例維持，
+        # 沒有 DB 層級約束（對照 locations.Location 的圍籬 XOR 約束、
+        # locations.LocationGroupPermission 的 department/job_group XOR 約束都有
+        # 對應的 CheckConstraint）。這裡補齊同樣等級的完整性防線。
+        constraints = EffectiveDateModel.Meta.constraints + [
+            models.CheckConstraint(
+                condition=(
+                    Q(scope_type=ScopeType.COMPANY_WIDE, legal_entity__isnull=True, department__isnull=True)
+                    | Q(scope_type=ScopeType.LEGAL_ENTITY, legal_entity__isnull=False, department__isnull=True)
+                    | Q(scope_type=ScopeType.DEPARTMENT, legal_entity__isnull=True, department__isnull=False)
+                    | Q(scope_type=ScopeType.SELF, legal_entity__isnull=True, department__isnull=True)
+                ),
+                name="accounts_roleassignment_scope_consistency",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.user} - {self.role}"

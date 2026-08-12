@@ -4,7 +4,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
-from apps.accounts.scoping import visible_employees_queryset
+from apps.accounts.selectors import visible_employees_queryset
 from apps.approvals.mixins import SelfServiceRequestMixin
 from apps.compliance.workdays import count_working_days
 from apps.leave.models import LeaveRequest, LeaveType, OvertimeRequest

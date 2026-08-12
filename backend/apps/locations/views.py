@@ -3,7 +3,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.viewsets import ModelViewSet
 
 from apps.accounts.permissions import IsAdminRole
-from apps.accounts.scoping import visible_employees_queryset, visible_locations_queryset
+from apps.accounts.selectors import visible_employees_queryset, visible_locations_queryset
 from apps.locations.geofencing import authorized_locations_queryset
 from apps.locations.models import EmployeeLocationPermission
 from apps.locations.serializers import EmployeeLocationPermissionSerializer, LocationSerializer

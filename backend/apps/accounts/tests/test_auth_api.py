@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import PRIVACY_NOTICE_VERSION, Role, ScopeType
 from apps.accounts.tests.factories import RoleAssignmentFactory, UserFactory
 from apps.employees.tests.factories import EmployeeFactory
+from apps.organizations.tests.factories import DepartmentFactory
 
 
 @pytest.fixture
@@ -57,7 +58,7 @@ def test_me_endpoint_returns_identity_and_active_roles(user_with_password):
         user=user_with_password,
         role=Role.DEPT_MANAGER,
         scope_type=ScopeType.DEPARTMENT,
-        department=None,
+        department=DepartmentFactory(),
         effective_from=datetime.date(2024, 1, 1),
     )
     client = APIClient()

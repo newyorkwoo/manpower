@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.accounts.scoping import admin_legal_entity_scope
+from apps.accounts.selectors import admin_legal_entity_scope
 from apps.compliance.models import DataSubjectRequest, Holiday
 
 

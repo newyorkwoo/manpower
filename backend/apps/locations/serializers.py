@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from rest_framework_gis.fields import GeometryField
 
-from apps.accounts.scoping import admin_legal_entity_scope, visible_employees_queryset, visible_locations_queryset
+from apps.accounts.selectors import admin_legal_entity_scope, visible_employees_queryset, visible_locations_queryset
 from apps.locations.models import EmployeeLocationPermission, Location
 
 

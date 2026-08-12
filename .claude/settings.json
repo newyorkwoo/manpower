@@ -33,7 +33,8 @@
       "Bash(docker --version)",
       "Bash(echo \"EXIT:$?\")",
       "Bash(git restore *)",
-      "Bash(rm -f /Users/steven/Documents/myproject/manpower/backend/celerybeat-schedule*)"
+      "Bash(rm -f /Users/steven/Documents/myproject/manpower/backend/celerybeat-schedule*)",
+      "Bash(curl -s -X POST http://localhost:8000/api/auth/token/ -H \"Content-Type: application/json\" -d '{\"employee_no\":\"SMOKE001\",\"password\":\"smoke-test-pw-123\"}')"
     ]
   }
 }

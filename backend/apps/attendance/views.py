@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
 from apps.accounts.permissions import IsManagerRole
-from apps.accounts.scoping import visible_employees_queryset
+from apps.accounts.selectors import visible_employees_queryset
 from apps.approvals.mixins import SelfServiceRequestMixin
 from apps.attendance.anomalies import has_clock_drift, has_cross_location_punch_today
 from apps.attendance.devices import resolve_device_binding

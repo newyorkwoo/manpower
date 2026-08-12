@@ -1,3 +1,8 @@
+"""讀取端：角色/資料範圍過濾查詢集合。命名沿用 rewrite 計畫的分層慣例
+（selectors.py = 讀取端，services.py = 寫入端），函式簽章與原本的
+apps.accounts.scoping 模組完全相同，只是搬了家——所有呼叫端在 Phase 1
+已同步改為從這裡 import。"""
+
 from django.db.models import Q
 
 from apps.accounts.models import Role, RoleAssignment, ScopeType
