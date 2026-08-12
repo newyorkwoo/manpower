@@ -15,13 +15,11 @@ import java.util.UUID;
  * service would break the "entities are plain persistence objects" rule this codebase
  * holds everywhere else (see UuidEntity, AuditLog, Employee).
  *
- * Instead, {@code approvals.ApprovalService} (Phase B5) depends directly on the 3
- * concrete per-module services (PunchCorrectionService, LeaveService, OvertimeService)
- * and dispatches to whichever one owns the flow's non-null target FK. A Strategy
- * interface would be the usual answer for an open-ended set of implementers, but there
- * are exactly 3 fixed target types here, not an extensible set, so a plain
- * if/else-on-concrete-type in one place is simpler than an indirection layer with only
- * 3 call sites.
+ * Instead, {@code approvals.ApprovalService} (Phase B5) dispatches through
+ * {@link ApprovalTargetHandler}, implemented by each owning module (attendance, leave)
+ * as an ordinary Spring bean. This is Approvable's pure-data half of that split: a
+ * handler's {@code load(UUID)} returns an Approvable so the escalation logic can read
+ * {@code employeeId}/{@code approvalLevelsRequired} without knowing the concrete type.
  */
 public interface Approvable {
 
