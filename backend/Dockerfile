@@ -1,21 +1,24 @@
-FROM python:3.12-slim
+FROM maven:3.9-eclipse-temurin-17 AS build
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+WORKDIR /build
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gdal-bin \
-    libgdal-dev \
-    libgeos-dev \
-    libproj-dev \
-    postgresql-client \
-    && rm -rf /var/lib/apt/lists/*
+# Cache dependency resolution as its own layer.
+COPY pom.xml .
+RUN mvn -q -B dependency:go-offline
+
+COPY src/ src/
+# Tests need a Docker socket (Testcontainers) that isn't available at image-build time;
+# they run separately via `mvn verify` in CI / local dev, not as part of this build.
+RUN mvn -q -B clean package -DskipTests
+
+FROM eclipse-temurin:17-jre-jammy
+
+RUN groupadd --system spring && useradd --system --gid spring spring
+USER spring:spring
 
 WORKDIR /app
+COPY --from=build /build/target/backend-*.jar app.jar
 
-COPY requirements/ requirements/
-RUN pip install --no-cache-dir -r requirements/local.txt
+EXPOSE 8080
 
-COPY . .
-
-EXPOSE 8000
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

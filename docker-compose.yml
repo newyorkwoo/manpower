@@ -1,4 +1,12 @@
 services:
+  # Deliberately a fresh volume (postgres_data_java), not the Django-era postgres_data:
+  # Flyway's V1__baseline.sql CREATE TABLEs every table from scratch, and several
+  # (approvals_approvalflow, audit_auditlog) are intentionally redesigned rather than
+  # byte-identical to Django's schema (nullable-FK+XOR target instead of
+  # GenericForeignKey) -- running it against the already-populated Django database
+  # would fail outright with "relation already exists". The old volume is left
+  # completely untouched, not deleted, so the previous dev/demo data is still there
+  # if anyone needs to go back to it.
   db:
     image: postgis/postgis:16-3.4
     environment:
@@ -8,26 +16,12 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data_java:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
-
-  backend:
-    build: ./backend
-    env_file: .env
-    environment:
-      POSTGRES_HOST: db
-    volumes:
-      - ./backend:/app
-    ports:
-      - "8000:8000"
-    depends_on:
-      db:
-        condition: service_healthy
-    command: python manage.py runserver 0.0.0.0:8000
 
   redis:
     image: redis:7-alpine
@@ -37,33 +31,23 @@ services:
       timeout: 5s
       retries: 10
 
-  worker:
+  # Spring Boot single service absorbs what were three Django containers
+  # (backend/worker/beat): scheduled jobs run in-process via @Scheduled + ShedLock
+  # (see backend/.../ShedLockConfig.java), guarded against double-execution
+  # across replicas by a Redis-backed lock instead of a separate Celery beat process.
+  backend:
     build: ./backend
     env_file: .env
     environment:
       POSTGRES_HOST: db
-    volumes:
-      - ./backend:/app
+      REDIS_HOST: redis
+    ports:
+      - "8000:8080"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: celery -A config worker --loglevel=info
-
-  beat:
-    build: ./backend
-    env_file: .env
-    environment:
-      POSTGRES_HOST: db
-    volumes:
-      - ./backend:/app
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    command: celery -A config beat --loglevel=info
 
   frontend:
     build:
@@ -81,4 +65,5 @@ services:
 
 volumes:
   postgres_data:
+  postgres_data_java:
   frontend_node_modules:
