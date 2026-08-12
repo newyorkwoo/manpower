@@ -166,6 +166,58 @@ def test_overtime_payroll_report_returns_approved_only():
 
 
 @pytest.mark.django_db
+def test_monthly_attendance_report_splits_cross_month_leave_by_overlap():
+    """已知簡化的修正：過去用 start_date 所屬月份把整段請假天數全部歸屬給起始月，
+    跨月請假（8/28 週五 ~ 9/1 週二）的 9 月份部分完全不會出現在 9 月報表裡。"""
+    manager_user, employee = manager_with_employee()
+    LeaveRequestFactory(
+        employee=employee,
+        start_date=datetime.date(2026, 8, 28),  # 週五
+        end_date=datetime.date(2026, 9, 1),  # 隔週二
+        status=LeaveRequestStatus.APPROVED,
+    )
+    # 8/28(五) 8/29(六) 8/30(日) 8/31(一) 9/1(二)
+    # 8月工作日：8/28、8/31 = 2 天；9月工作日：9/1 = 1 天
+
+    august_response = authenticated_client(manager_user).get("/api/reports/monthly-attendance/?year=2026&month=8")
+    september_response = authenticated_client(manager_user).get("/api/reports/monthly-attendance/?year=2026&month=9")
+
+    assert august_response.data["results"][0]["leave_days"] == "2.00"
+    assert september_response.data["results"][0]["leave_days"] == "1.00"
+
+
+@pytest.mark.django_db
+def test_monthly_attendance_report_csv_export_is_rate_limited(monkeypatch):
+    # SimpleRateThrottle.THROTTLE_RATES 在模組載入時就從 settings 讀入一份快照，
+    # 之後改 settings.REST_FRAMEWORK 不會回頭影響它，所以直接改這個字典本身。
+    from rest_framework.throttling import SimpleRateThrottle
+
+    monkeypatch.setitem(SimpleRateThrottle.THROTTLE_RATES, "data-export", "1/hour")
+    manager_user, employee = manager_with_employee()
+
+    client = authenticated_client(manager_user)
+    first = client.get("/api/reports/monthly-attendance/?year=2026&month=8&export=csv")
+    second = client.get("/api/reports/monthly-attendance/?year=2026&month=8&export=csv")
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+
+
+@pytest.mark.django_db
+def test_monthly_attendance_report_json_view_is_not_rate_limited(monkeypatch):
+    """節流只套用在 ?export=csv，一般瀏覽報表（JSON）不受影響。"""
+    from rest_framework.throttling import SimpleRateThrottle
+
+    monkeypatch.setitem(SimpleRateThrottle.THROTTLE_RATES, "data-export", "1/hour")
+    manager_user, employee = manager_with_employee()
+
+    client = authenticated_client(manager_user)
+    for _ in range(3):
+        response = client.get("/api/reports/monthly-attendance/?year=2026&month=8")
+        assert response.status_code == 200
+
+
+@pytest.mark.django_db
 def test_leave_balance_report_filters_by_as_of_period():
     manager_user, employee = manager_with_employee()
     LeaveBalanceFactory(
