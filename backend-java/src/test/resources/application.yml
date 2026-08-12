@@ -1,0 +1,40 @@
+# Test-only overlay of src/main/resources/application.yml. Datasource / Redis
+# connection properties are injected dynamically by Testcontainers' @ServiceConnection
+# (see TestcontainersConfiguration) and don't need to be set here; everything that has
+# no safe production default (the JWT signing key, the two encryption keys) gets a
+# fixed dummy value here purely so the application context can start in tests.
+
+spring:
+  application:
+    name: backend
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  cache:
+    type: caffeine
+    cache-names: authorized-locations, location-fences
+    caffeine:
+      spec: maximumSize=5000,expireAfterWrite=20s
+
+manpower:
+  security:
+    jwt:
+      secret: AEG+clawk7O6vUhuiI5oOyi/zik2PEKR2XH7obhG7e0=
+      access-token-ttl-minutes: 30
+      refresh-token-ttl-days: 7
+    login-lockout:
+      failure-limit: 5
+      cooloff-minutes: 30
+  encryption:
+    field-key: sWpDnumoDpa2i6/53nDBjqeO8G2HIGjFKB6Ht0fcWKI=
+    blind-index-key: zQB2Ua72TdJWR5C+YEZTnDml40qorDl9wvNvYNdUxA4=
+  retention:
+    punch-record-years: 5
+    audit-log-years: 5

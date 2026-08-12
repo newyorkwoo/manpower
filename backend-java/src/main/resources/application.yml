@@ -1,0 +1,90 @@
+spring:
+  application:
+    name: backend
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:manpower}
+    username: ${POSTGRES_USER:manpower}
+    password: ${POSTGRES_PASSWORD:manpower_dev_password}
+    hikari:
+      # Sized well below Postgres's default max_connections (100) so a burst of
+      # concurrent punches queues briefly on the pool rather than exhausting the
+      # database's own connection ceiling. Tunable per-environment via env var.
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 5000
+      pool-name: manpower-hikari
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # No explicit dialect: Hibernate auto-detects PostgreSQLDialect from the JDBC
+        # connection, and hibernate-spatial (on the classpath) contributes geography/
+        # geometry type + ST_* function support onto whatever dialect gets resolved --
+        # modern hibernate-spatial is dialect-agnostic, not a PostgisXxxDialect subclass.
+        jdbc.time_zone: UTC
+        format_sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  cache:
+    type: caffeine
+    cache-names: authorized-locations, location-fences
+    caffeine:
+      # Short TTL, not "never changes" -- see GeofencingService for the deliberate
+      # eventual-consistency tradeoff this implies across horizontally scaled replicas.
+      spec: maximumSize=5000,expireAfterWrite=20s
+
+server:
+  port: ${SERVER_PORT:8080}
+  tomcat:
+    threads:
+      max: ${TOMCAT_THREADS_MAX:200}
+      min-spare: 20
+    accept-count: 100
+    max-connections: 400
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+manpower:
+  security:
+    jwt:
+      # HMAC-SHA256 signing key, base64-encoded, >= 256 bits. Must be identical across
+      # all backend replicas (stateless verification, no shared session store).
+      secret: ${JWT_SIGNING_KEY:}
+      access-token-ttl-minutes: 30
+      refresh-token-ttl-days: 7
+    login-lockout:
+      failure-limit: 5
+      cooloff-minutes: 30
+  encryption:
+    # Distinct env vars from the (legacy) Django backend's FIELD_ENCRYPTION_KEY /
+    # BLIND_INDEX_KEY -- deliberately not shared while both backends exist side by
+    # side during the rewrite, and not reused even after cutover: the Django values
+    # were Fernet key material (AES-CBC+HMAC), this app uses AES-GCM, so pre-existing
+    # ciphertext (national_id, mfa_secret, leave.reason, dsr.detail) cannot be read
+    # with either key regardless -- switching algorithms means those columns need
+    # re-entry after cutover, which is fine for this dev/demo database.
+    field-key: ${JAVA_FIELD_ENCRYPTION_KEY:}
+    blind-index-key: ${JAVA_BLIND_INDEX_KEY:}
+  retention:
+    punch-record-years: 5
+    audit-log-years: 5
+
+logging:
+  level:
+    com.manpower: INFO
