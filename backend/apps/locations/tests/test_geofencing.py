@@ -3,7 +3,12 @@ import datetime
 import pytest
 from django.contrib.gis.geos import Point, Polygon
 
-from apps.locations.geofencing import check_punch_eligibility, has_active_location_permission, is_point_within_fence
+from apps.locations.geofencing import (
+    authorized_locations_queryset,
+    check_punch_eligibility,
+    has_active_location_permission,
+    is_point_within_fence,
+)
 from apps.locations.models import FenceType, GrantType, PermissionSource
 from apps.locations.tests.factories import (
     TAIPEI_101,
@@ -115,3 +120,23 @@ def test_check_punch_eligibility_is_valid_only_when_both_conditions_met():
     assert far_result.is_authorized_location is True
     assert far_result.is_within_fence is False
     assert far_result.is_valid_punch is False
+
+
+@pytest.mark.django_db
+def test_single_location_check_agrees_with_bulk_queryset():
+    """has_active_location_permission 現在委派給 authorized_locations_queryset，
+    這裡直接驗證兩者對同一批授權資料的判斷一致（消除過去兩份邏輯各自實作、
+    可能互相矛盾的風險）。"""
+    group_grant = EmployeeLocationPermissionFactory(
+        permission_source=PermissionSource.DEPARTMENT, grant_type=GrantType.GRANT
+    )
+    other_location = LocationFactory()
+
+    authorized_ids = set(authorized_locations_queryset(group_grant.employee).values_list("id", flat=True))
+
+    assert (group_grant.location_id in authorized_ids) == has_active_location_permission(
+        group_grant.employee, group_grant.location
+    )
+    assert (other_location.id in authorized_ids) == has_active_location_permission(
+        group_grant.employee, other_location
+    )

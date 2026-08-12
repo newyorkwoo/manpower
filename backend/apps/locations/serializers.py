@@ -1,8 +1,12 @@
 from rest_framework import serializers
 from rest_framework_gis.fields import GeometryField
 
-from apps.accounts.selectors import admin_legal_entity_scope, visible_employees_queryset, visible_locations_queryset
 from apps.locations.models import EmployeeLocationPermission, Location
+from apps.locations.services import (
+    LocationScopeError,
+    validate_employee_location_permission_scope,
+    validate_location_legal_entity_scope,
+)
 
 
 class LocationSerializer(serializers.ModelSerializer):
@@ -34,9 +38,10 @@ class LocationSerializer(serializers.ModelSerializer):
 
     def validate_legal_entity(self, legal_entity):
         request = self.context["request"]
-        unrestricted, legal_entity_ids = admin_legal_entity_scope(request.user)
-        if not unrestricted and legal_entity.id not in legal_entity_ids:
-            raise serializers.ValidationError("您沒有權限在此法人底下建立/修改打卡地點。")
+        try:
+            validate_location_legal_entity_scope(request.user, legal_entity)
+        except LocationScopeError as exc:
+            raise serializers.ValidationError(exc.detail) from exc
         return legal_entity
 
 
@@ -63,8 +68,8 @@ class EmployeeLocationPermissionSerializer(serializers.ModelSerializer):
         employee = attrs.get("employee") or getattr(self.instance, "employee", None)
         location = attrs.get("location") or getattr(self.instance, "location", None)
 
-        if employee and not visible_employees_queryset(request.user).filter(pk=employee.pk).exists():
-            raise serializers.ValidationError({"employee": "您沒有權限管理此員工的打卡地點授權。"})
-        if location and not visible_locations_queryset(request.user).filter(pk=location.pk).exists():
-            raise serializers.ValidationError({"location": "您沒有權限管理此打卡地點的授權。"})
+        try:
+            validate_employee_location_permission_scope(request.user, employee=employee, location=location)
+        except LocationScopeError as exc:
+            raise serializers.ValidationError(exc.detail) from exc
         return attrs

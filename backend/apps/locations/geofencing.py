@@ -13,27 +13,15 @@ def is_point_within_fence(location: Location, point) -> bool:
     return Location.objects.filter(pk=location.pk, fence_polygon__covers=point).exists()
 
 
-def has_active_location_permission(employee, location, as_of=None) -> bool:
-    """群組授權為底、個人授權可加可減：
+def authorized_locations_queryset(employee, as_of=None):
+    """回傳員工目前有效打卡權限的地點清單，供員工打卡畫面選擇地點使用。這是
+    「群組授權為底、個人授權可加可減」規則的唯一實作（見下方 has_active_location_permission
+    的說明——過去這條規則被兩份邏輯各自實作一次，可能因為修改其中一份而互相矛盾，
+    現在只有這一份，任何呼叫端都保證看到一致的結果）：
     - 有作用中的個人（INDIVIDUAL）紀錄時，以該紀錄的 grant_type 為準
       （REVOKE 覆蓋群組授權；GRANT 即使沒有群組授權也放行）
     - 沒有個人紀錄時，退回群組授權（DEPARTMENT/JOB_GROUP 來源、grant_type=GRANT）判斷
     """
-    permissions = EmployeeLocationPermission.objects.active(as_of=as_of).filter(employee=employee, location=location)
-
-    individual = permissions.filter(permission_source=PermissionSource.INDIVIDUAL).order_by("-granted_at").first()
-    if individual is not None:
-        return individual.grant_type == GrantType.GRANT
-
-    return permissions.filter(
-        permission_source__in=[PermissionSource.DEPARTMENT, PermissionSource.JOB_GROUP],
-        grant_type=GrantType.GRANT,
-    ).exists()
-
-
-def authorized_locations_queryset(employee, as_of=None):
-    """回傳員工目前有效打卡權限的地點清單（套用與 has_active_location_permission 相同的
-    群組為底、個人可加可減規則），供員工打卡畫面選擇地點使用。"""
     permissions = EmployeeLocationPermission.objects.active(as_of=as_of).filter(employee=employee)
 
     by_location = {}
@@ -58,6 +46,15 @@ def authorized_locations_queryset(employee, as_of=None):
             authorized_location_ids.append(location_id)
 
     return Location.objects.filter(id__in=authorized_location_ids, is_active=True)
+
+
+def has_active_location_permission(employee, location, as_of=None) -> bool:
+    """單一地點的授權判斷，委派給 authorized_locations_queryset 以確保兩者
+    套用完全相同的規則（過去各自實作一次：這裡是逐地點的 DB 查詢、那裡是
+    整批在 Python 端分組計算，兩份邏輯完全相同但分開維護，修改其中一份時
+    容易忘記同步更新另一份）。打卡當下通常只需要判斷一個地點，換來的
+    Python 端多餘計算可忽略不計。"""
+    return authorized_locations_queryset(employee, as_of=as_of).filter(pk=location.pk).exists()
 
 
 @dataclass

@@ -83,7 +83,13 @@ class GrantType(models.TextChoices):
 
 class LocationGroupPermission(EffectiveDateModel):
     """系統管理者實際編輯的群組授權來源（部門/職務群組 -> 地點）。
-    異動時透過 signal 展開成 EmployeeLocationPermission 逐員工紀錄。"""
+
+    刻意不做成「異動時展開成逐員工 EmployeeLocationPermission 紀錄」的實體化設計
+    （rewrite 前的版本文件曾經這樣描述，但從未真的實作，等同死資料）：要materialize
+    群組授權，需要額外追蹤部門異動、職務群組異動來避免資料漂移，換來的好處只是把
+    查詢時的 join 換成寫入時的同步成本。查詢時直接解析（見
+    apps.locations.geofencing.authorized_locations_queryset）已經是索引 FK 查詢，
+    成本很低，不需要這層複雜度。"""
 
     department = models.ForeignKey(
         "organizations.Department",

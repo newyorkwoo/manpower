@@ -7,6 +7,7 @@ from apps.accounts.selectors import visible_employees_queryset, visible_location
 from apps.locations.geofencing import authorized_locations_queryset
 from apps.locations.models import EmployeeLocationPermission
 from apps.locations.serializers import EmployeeLocationPermissionSerializer, LocationSerializer
+from apps.locations.services import record_location_permission_change
 
 
 class LocationViewSet(ModelViewSet):
@@ -29,7 +30,22 @@ class EmployeeLocationPermissionViewSet(ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        serializer.save(granted_by=self.request.user)
+        permission = serializer.save(granted_by=self.request.user)
+        record_location_permission_change(
+            actor=self.request.user, permission=permission, reason="透過 API 建立打卡地點授權", request=self.request
+        )
+
+    def perform_update(self, serializer):
+        permission = serializer.save()
+        record_location_permission_change(
+            actor=self.request.user, permission=permission, reason="透過 API 修改打卡地點授權", request=self.request
+        )
+
+    def perform_destroy(self, instance):
+        record_location_permission_change(
+            actor=self.request.user, permission=instance, reason="透過 API 刪除打卡地點授權", request=self.request
+        )
+        instance.delete()
 
 
 class MyLocationsView(ListAPIView):
