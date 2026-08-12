@@ -2,6 +2,7 @@ package com.manpower.attendance.repository;
 
 import com.manpower.attendance.entity.PunchRecord;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -28,4 +29,25 @@ public interface PunchRecordRepository extends JpaRepository<PunchRecord, UUID>,
             @Param("locationId") UUID locationId,
             @Param("dayStart") OffsetDateTime dayStart,
             @Param("dayEnd") OffsetDateTime dayEnd);
+
+    /**
+     * Per-employee monthly work-day count (distinct CLOCK_IN days) and anomaly count,
+     * keyed on effective_at (COALESCE(effective_timestamp, timestamp)) -- the single
+     * canonical "time this punch actually represents" definition (see
+     * PunchRecord.effectiveAt()), not the server-write timestamp.
+     */
+    @Query(
+            value = """
+                    SELECT employee_id AS employeeId,
+                           COUNT(DISTINCT CASE WHEN punch_type = 'CLOCK_IN'
+                                THEN (COALESCE(effective_timestamp, "timestamp"))::date END) AS workDays,
+                           COUNT(*) FILTER (WHERE is_anomaly) AS anomalyCount
+                    FROM attendance_punchrecord
+                    WHERE employee_id IN (:employeeIds)
+                      AND EXTRACT(YEAR FROM COALESCE(effective_timestamp, "timestamp")) = :year
+                      AND EXTRACT(MONTH FROM COALESCE(effective_timestamp, "timestamp")) = :month
+                    GROUP BY employee_id
+                    """,
+            nativeQuery = true)
+    List<Object[]> monthlyPunchStats(@Param("employeeIds") List<UUID> employeeIds, @Param("year") int year, @Param("month") int month);
 }
