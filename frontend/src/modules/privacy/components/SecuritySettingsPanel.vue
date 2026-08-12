@@ -30,7 +30,7 @@ async function confirmSetup() {
   error.value = ''
   busy.value = true
   try {
-    await authApi.mfaConfirm(confirmCode.value.trim())
+    await authApi.mfaConfirm(setupData.value.secret, confirmCode.value.trim())
     setupData.value = null
     confirmCode.value = ''
     notice.value = '多因子驗證已啟用，之後登入需一併輸入驗證碼。'
@@ -69,7 +69,7 @@ async function disableMfa() {
       <p v-if="notice" class="muted">{{ notice }}</p>
       <p v-if="error" class="error-text">{{ error }}</p>
 
-      <template v-if="auth.me?.mfa_enabled">
+      <template v-if="auth.me?.mfaEnabled">
         <span class="badge badge-approved">已啟用</span>
         <div class="field" style="margin-top: 1rem">
           <label for="disable-password">輸入密碼以停用</label>
@@ -91,7 +91,7 @@ async function disableMfa() {
 
       <template v-else>
         <p class="muted">請用驗證器 App 掃描以下 QR Code，或手動輸入金鑰：</p>
-        <img :src="setupData.qr_code" alt="MFA QR Code" width="200" height="200" />
+        <img :src="setupData.qrCodeDataUri" alt="MFA QR Code" width="200" height="200" />
         <p class="muted"><code>{{ setupData.secret }}</code></p>
         <div class="field">
           <label for="confirm-code">輸入驗證器 App 顯示的 6 位數驗證碼</label>

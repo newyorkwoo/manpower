@@ -11,6 +11,7 @@ public record EmployeeResponse(
         String name,
         UUID legalEntityId,
         UUID departmentId,
+        String departmentName,
         UUID jobGroupId,
         UUID managerId,
         LocalDate hireDate,

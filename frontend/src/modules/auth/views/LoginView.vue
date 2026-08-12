@@ -21,7 +21,7 @@ async function handleSubmit() {
     await auth.login(employeeNo.value.trim(), password.value, mfaRequired.value ? mfaCode.value.trim() : undefined)
     router.push(route.query.redirect || { name: 'punch' })
   } catch (err) {
-    if (err.response?.data?.mfa_required) {
+    if (err.response?.data?.mfaRequired) {
       mfaRequired.value = true
       error.value = err.response.data.detail || '請輸入多因子驗證碼。'
     } else if (err.response?.status === 401) {

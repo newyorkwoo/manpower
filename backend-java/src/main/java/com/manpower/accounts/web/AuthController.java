@@ -18,6 +18,8 @@ import com.manpower.accounts.service.MfaRequiredException;
 import com.manpower.accounts.service.MfaService;
 import com.manpower.accounts.service.ScopeResolutionService;
 import com.manpower.common.exception.ResourceNotFoundException;
+import com.manpower.employees.repository.EmployeeRepository;
+import com.manpower.employees.service.EmployeeService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -46,6 +48,8 @@ public class AuthController {
     private final CurrentUserService currentUserService;
     private final MfaService mfaService;
     private final PasswordEncoder passwordEncoder;
+    private final EmployeeRepository employeeRepository;
+    private final EmployeeService employeeService;
 
     public AuthController(
             AuthenticationService authenticationService,
@@ -53,13 +57,17 @@ public class AuthController {
             ScopeResolutionService scopeResolutionService,
             CurrentUserService currentUserService,
             MfaService mfaService,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            EmployeeRepository employeeRepository,
+            EmployeeService employeeService) {
         this.authenticationService = authenticationService;
         this.userRepository = userRepository;
         this.scopeResolutionService = scopeResolutionService;
         this.currentUserService = currentUserService;
         this.mfaService = mfaService;
         this.passwordEncoder = passwordEncoder;
+        this.employeeRepository = employeeRepository;
+        this.employeeService = employeeService;
     }
 
     @PostMapping("/token")
@@ -76,13 +84,17 @@ public class AuthController {
     @GetMapping("/me")
     public MeResponse me() {
         User user = currentUser();
+        var employee = employeeRepository.findByUserId(user.getId())
+                .map(employeeService::toResponse)
+                .orElse(null);
         return new MeResponse(
                 user.getId(),
                 user.getEmployeeNo(),
                 scopeResolutionService.roleNames(user.getId()),
                 user.isMfaEnabled(),
                 user.getPrivacyNoticeAckVersion(),
-                PrivacyNotice.CURRENT_VERSION);
+                PrivacyNotice.CURRENT_VERSION,
+                employee);
     }
 
     @PostMapping("/privacy-notice/ack")

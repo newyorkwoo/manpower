@@ -35,7 +35,7 @@ async function handleExport() {
   exporting.value = true
   try {
     const response = await privacyApi.exportMyData()
-    const filename = `my-data-${auth.me?.employee_no || 'export'}-${new Date().toISOString().slice(0, 10)}.json`
+    const filename = `my-data-${auth.me?.employeeNo || 'export'}-${new Date().toISOString().slice(0, 10)}.json`
     downloadJson(response.data, filename)
   } catch (err) {
     setExportError(err)

@@ -18,8 +18,8 @@ beforeEach(() => {
 
 describe('auth store', () => {
   it('login stores tokens (single source of truth for the axios interceptor) and loads the current user', async () => {
-    authApi.login.mockResolvedValue({ data: { access: 'access-token', refresh: 'refresh-token' } })
-    authApi.fetchMe.mockResolvedValue({ data: { employee_no: 'E001', active_roles: [] } })
+    authApi.login.mockResolvedValue({ data: { accessToken: 'access-token', refreshToken: 'refresh-token' } })
+    authApi.fetchMe.mockResolvedValue({ data: { employeeNo: 'E001', activeRoles: [] } })
 
     const auth = useAuthStore()
     await auth.login('E001', 'pw')
@@ -32,23 +32,36 @@ describe('auth store', () => {
     expect(localStorage.getItem('manpower_access_token')).toBe('access-token')
   })
 
-  it('isManager/isAdmin are derived from active_roles', () => {
+  it('isManager/isAdmin are derived from activeRoles (a plain string array, not the old {role} object array)', () => {
     const auth = useAuthStore()
 
-    auth.me = { active_roles: [{ role: 'DEPT_MANAGER' }] }
+    auth.me = { activeRoles: ['DEPT_MANAGER'] }
     expect(auth.isManager).toBe(true)
     expect(auth.isAdmin).toBe(false)
 
-    auth.me = { active_roles: [{ role: 'SUPER_ADMIN' }] }
+    auth.me = { activeRoles: ['SUPER_ADMIN'] }
     expect(auth.isManager).toBe(true)
     expect(auth.isAdmin).toBe(true)
 
-    auth.me = { active_roles: [{ role: 'EMPLOYEE' }] }
+    auth.me = { activeRoles: ['EMPLOYEE'] }
     expect(auth.isManager).toBe(false)
   })
 
+  it('displayName/departmentName read from the nested employee object', () => {
+    const auth = useAuthStore()
+
+    auth.me = { employeeNo: 'E001', employee: { name: '王小明', departmentName: 'Engineering' } }
+    expect(auth.displayName).toBe('王小明')
+    expect(auth.departmentName).toBe('Engineering')
+
+    // employee is nullable (admin-only accounts have no onboarded employee record)
+    auth.me = { employeeNo: 'E002', employee: null }
+    expect(auth.displayName).toBe('E002')
+    expect(auth.departmentName).toBe('')
+  })
+
   it('logout clears reactive state and localStorage together', async () => {
-    authApi.login.mockResolvedValue({ data: { access: 'a', refresh: 'r' } })
+    authApi.login.mockResolvedValue({ data: { accessToken: 'a', refreshToken: 'r' } })
     authApi.fetchMe.mockResolvedValue({ data: {} })
     const auth = useAuthStore()
     await auth.login('E001', 'pw')
@@ -65,10 +78,23 @@ describe('auth store', () => {
   it('needsPrivacyNoticeAck compares acknowledged version against the current version', () => {
     const auth = useAuthStore()
 
-    auth.me = { privacy_notice_ack_version: '2025-01-01', privacy_notice_current_version: '2026-01-01' }
+    auth.me = { privacyNoticeAckVersion: '2025-01-01', privacyNoticeCurrentVersion: '2026-01-01' }
     expect(auth.needsPrivacyNoticeAck).toBe(true)
 
-    auth.me = { privacy_notice_ack_version: '2026-01-01', privacy_notice_current_version: '2026-01-01' }
+    auth.me = { privacyNoticeAckVersion: '2026-01-01', privacyNoticeCurrentVersion: '2026-01-01' }
+    expect(auth.needsPrivacyNoticeAck).toBe(false)
+  })
+
+  it('acknowledgePrivacyNotice sends the current version from me (server needs to know which version was accepted)', async () => {
+    authApi.acknowledgePrivacyNotice.mockResolvedValue({
+      data: { privacyNoticeAckVersion: '2026-01-01', privacyNoticeCurrentVersion: '2026-01-01' },
+    })
+    const auth = useAuthStore()
+    auth.me = { privacyNoticeAckVersion: '2025-01-01', privacyNoticeCurrentVersion: '2026-01-01' }
+
+    await auth.acknowledgePrivacyNotice()
+
+    expect(authApi.acknowledgePrivacyNotice).toHaveBeenCalledWith('2026-01-01')
     expect(auth.needsPrivacyNoticeAck).toBe(false)
   })
 })

@@ -40,7 +40,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const { config, response } = error
-    const isAuthEndpoint = config?.url?.includes('/api/auth/token/')
+    const isAuthEndpoint = config?.url?.includes('/api/auth/token')
 
     if (response?.status === 401 && config && !config._retried && !isAuthEndpoint) {
       config._retried = true
@@ -50,11 +50,11 @@ apiClient.interceptors.response.use(
         try {
           refreshPromise =
             refreshPromise ||
-            axios.post(`${apiClient.defaults.baseURL}/api/auth/token/refresh/`, { refresh: refreshToken })
+            axios.post(`${apiClient.defaults.baseURL}/api/auth/token/refresh`, { refreshToken })
           const { data } = await refreshPromise
           refreshPromise = null
-          hooks.onTokenRefreshed(data.access)
-          config.headers.Authorization = `Bearer ${data.access}`
+          hooks.onTokenRefreshed(data.accessToken)
+          config.headers.Authorization = `Bearer ${data.accessToken}`
           return apiClient(config)
         } catch (refreshError) {
           refreshPromise = null

@@ -17,18 +17,20 @@ export const useAuthStore = defineStore('auth', {
 
   getters: {
     isAuthenticated: (state) => !!state.accessToken,
-    isManager: (state) => (state.me?.active_roles || []).some((role) => MANAGER_ROLES.includes(role.role)),
-    isAdmin: (state) => (state.me?.active_roles || []).some((role) => ADMIN_ROLES.includes(role.role)),
-    displayName: (state) => state.me?.employee?.name || state.me?.employee_no || '',
-    departmentName: (state) => state.me?.employee?.department || '',
+    // activeRoles 是後端回傳的純字串陣列（MeResponse.activeRoles: List<String>），
+    // 不是舊版 DRF 的 [{role: '...'}] 物件陣列。
+    isManager: (state) => (state.me?.activeRoles || []).some((role) => MANAGER_ROLES.includes(role)),
+    isAdmin: (state) => (state.me?.activeRoles || []).some((role) => ADMIN_ROLES.includes(role)),
+    displayName: (state) => state.me?.employee?.name || state.me?.employeeNo || '',
+    departmentName: (state) => state.me?.employee?.departmentName || '',
     needsPrivacyNoticeAck: (state) =>
-      !!state.me && state.me.privacy_notice_ack_version !== state.me.privacy_notice_current_version,
+      !!state.me && state.me.privacyNoticeAckVersion !== state.me.privacyNoticeCurrentVersion,
   },
 
   actions: {
     async login(employeeNo, password, mfaCode) {
       const response = await authApi.login(employeeNo, password, mfaCode)
-      this._setTokens(response.data.access, response.data.refresh)
+      this._setTokens(response.data.accessToken, response.data.refreshToken)
       await this.fetchMe()
     },
 
@@ -39,7 +41,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async acknowledgePrivacyNotice() {
-      const response = await authApi.acknowledgePrivacyNotice()
+      const response = await authApi.acknowledgePrivacyNotice(this.me.privacyNoticeCurrentVersion)
       this.me = response.data
     },
 

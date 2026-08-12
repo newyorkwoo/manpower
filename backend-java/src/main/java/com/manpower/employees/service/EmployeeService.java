@@ -82,6 +82,7 @@ public class EmployeeService {
                 employee.getName(),
                 employee.getLegalEntity().getId(),
                 employee.getDepartment().getId(),
+                employee.getDepartment().getName(),
                 employee.getJobGroup() == null ? null : employee.getJobGroup().getId(),
                 employee.getManager() == null ? null : employee.getManager().getId(),
                 employee.getHireDate(),

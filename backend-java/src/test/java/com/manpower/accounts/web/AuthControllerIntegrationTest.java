@@ -1,6 +1,7 @@
 package com.manpower.accounts.web;
 
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -14,8 +15,17 @@ import com.manpower.accounts.entity.User;
 import com.manpower.accounts.repository.RoleAssignmentRepository;
 import com.manpower.accounts.repository.UserRepository;
 import com.manpower.accounts.service.MfaService;
+import com.manpower.employees.dto.EmployeeCreateRequest;
+import com.manpower.employees.entity.Employee;
+import com.manpower.employees.repository.EmployeeRepository;
+import com.manpower.employees.service.EmployeeService;
+import com.manpower.organizations.entity.Department;
+import com.manpower.organizations.entity.LegalEntity;
+import com.manpower.organizations.repository.DepartmentRepository;
+import com.manpower.organizations.repository.LegalEntityRepository;
 import dev.samstevens.totp.code.DefaultCodeGenerator;
 import dev.samstevens.totp.time.SystemTimeProvider;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,6 +47,14 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private MfaService mfaService;
+    @Autowired
+    private EmployeeService employeeService;
+    @Autowired
+    private EmployeeRepository employeeRepository;
+    @Autowired
+    private LegalEntityRepository legalEntityRepository;
+    @Autowired
+    private DepartmentRepository departmentRepository;
 
     @Test
     void loginWithCorrectPasswordIssuesTokenPair() throws Exception {
@@ -132,7 +150,32 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.employeeNo", is("LOGIN-ME-001")))
-                .andExpect(jsonPath("$.activeRoles[0]", is("EMPLOYEE")));
+                .andExpect(jsonPath("$.activeRoles[0]", is("EMPLOYEE")))
+                .andExpect(jsonPath("$.employee", is(nullValue())));
+    }
+
+    @Test
+    void meEndpointIncludesTheEmployeeRecordWhenTheUserIsOnboarded() throws Exception {
+        User user = createUser("LOGIN-ME-002", "correct-password");
+        LegalEntity legalEntity = legalEntityRepository.save(new LegalEntity("ME-LE", "Me Co", "12345678"));
+        Department department = departmentRepository.save(new Department(legalEntity, "ME-D", "Engineering"));
+        Employee employee = employeeService.create(new EmployeeCreateRequest(
+                "LOGIN-ME-002", "王小明", "A" + (100000000 + (System.nanoTime() % 900000000)),
+                legalEntity.getId(), department.getId(), null, null, LocalDate.of(2022, 1, 1)));
+        employee.setUser(user);
+        employeeRepository.save(employee);
+
+        String body = mockMvc.perform(post("/api/auth/token")
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(
+                                new LoginBody("LOGIN-ME-002", "correct-password", null))))
+                .andReturn().getResponse().getContentAsString();
+        String accessToken = objectMapper.readTree(body).get("accessToken").asText();
+
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employee.name", is("王小明")))
+                .andExpect(jsonPath("$.employee.departmentName", is("Engineering")));
     }
 
     private User createUser(String employeeNo, String password) {
