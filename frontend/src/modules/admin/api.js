@@ -51,3 +51,51 @@ export function revokeRoleAssignment(id) {
 export function fetchAuditLogs(params) {
   return apiClient.get('/api/audit-logs', { params })
 }
+
+export function fetchJobGroups() {
+  return apiClient.get('/api/job-groups')
+}
+
+export function fetchLocations(params) {
+  return apiClient.get('/api/locations', { params })
+}
+
+export function createLocation(payload) {
+  return apiClient.post('/api/locations', payload)
+}
+
+export function updateLocation(id, payload) {
+  return apiClient.put(`/api/locations/${id}`, payload)
+}
+
+export function deactivateLocation(id) {
+  return apiClient.delete(`/api/locations/${id}`)
+}
+
+export function fetchEmployeeLocationPermissions(locationId) {
+  return apiClient.get(`/api/employee-location-permissions/by-location/${locationId}`)
+}
+
+export function createEmployeeLocationPermission(payload) {
+  return apiClient.post('/api/employee-location-permissions', payload)
+}
+
+export function revokeEmployeeLocationPermission(id) {
+  return apiClient.post(`/api/employee-location-permissions/${id}/revoke`)
+}
+
+export function fetchLocationGroupPermissions(locationId) {
+  return apiClient.get('/api/location-group-permissions', { params: { locationId } })
+}
+
+export function createLocationGroupPermission(payload) {
+  return apiClient.post('/api/location-group-permissions', payload)
+}
+
+export function resyncLocationGroupPermission(id) {
+  return apiClient.post(`/api/location-group-permissions/${id}/resync`)
+}
+
+export function revokeLocationGroupPermission(id) {
+  return apiClient.post(`/api/location-group-permissions/${id}/revoke`)
+}

@@ -16,6 +16,15 @@ import com.manpower.employees.dto.EmployeeCreateRequest;
 import com.manpower.employees.entity.Employee;
 import com.manpower.employees.repository.EmployeeRepository;
 import com.manpower.employees.service.EmployeeService;
+import com.manpower.locations.dto.EmployeeLocationPermissionRequest;
+import com.manpower.locations.entity.GrantType;
+import com.manpower.locations.entity.Location;
+import com.manpower.locations.entity.PermissionSource;
+import com.manpower.locations.geo.GeoPoints;
+import com.manpower.locations.repository.LocationRepository;
+import com.manpower.locations.service.EmployeeLocationPermissionService;
+import com.manpower.locations.service.LocationGroupPermissionService;
+import com.manpower.locations.dto.LocationGroupPermissionRequest;
 import com.manpower.organizations.entity.Department;
 import com.manpower.organizations.entity.LegalEntity;
 import com.manpower.organizations.repository.DepartmentRepository;
@@ -60,6 +69,12 @@ class OpenInViewLazyLoadingRegressionTest extends AbstractIntegrationTest {
     private LegalEntityRepository legalEntityRepository;
     @Autowired
     private DepartmentRepository departmentRepository;
+    @Autowired
+    private LocationRepository locationRepository;
+    @Autowired
+    private EmployeeLocationPermissionService employeeLocationPermissionService;
+    @Autowired
+    private LocationGroupPermissionService locationGroupPermissionService;
 
     @Test
     void meEndpointSurvivesARealOutsideOfTestTransactionRequest() throws Exception {
@@ -136,5 +151,50 @@ class OpenInViewLazyLoadingRegressionTest extends AbstractIntegrationTest {
         // No location permissions granted -- just needs to not blow up with an empty result.
         mockMvc.perform(get("/api/my-locations").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void employeeLocationPermissionsByLocationSurvivesARealOutsideOfTestTransactionRequest() throws Exception {
+        User admin = userRepository.save(new User("OIV-ELP-ADMIN", passwordEncoder.encode("x")));
+        roleAssignmentRepository.save(RoleAssignment.companyWide(admin, Role.SUPER_ADMIN));
+        LegalEntity legalEntity = legalEntityRepository.save(new LegalEntity("OIV-LE-5", "Co", "12345678"));
+        Department department = departmentRepository.save(new Department(legalEntity, "OIV-D-5", "Legal"));
+        Employee employee = employeeService.create(new EmployeeCreateRequest(
+                "OIV-ELP-001", "Lazy Permission Test", "A" + (100000000 + (System.nanoTime() % 900000000)),
+                legalEntity.getId(), department.getId(), null, null, LocalDate.of(2022, 1, 1)));
+        Location location = locationRepository.save(
+                Location.circleFence(legalEntity, "OIV-LOC-5", "Lazy Permission Site", GeoPoints.of(121.5645, 25.0330), 100));
+        employeeLocationPermissionService.grant(
+                admin.getId(),
+                new EmployeeLocationPermissionRequest(
+                        employee.getId(), location.getId(), PermissionSource.INDIVIDUAL, GrantType.GRANT, false, null),
+                null);
+
+        String token = jwtService.issueAccessToken(admin.getId(), List.of("SUPER_ADMIN"));
+
+        mockMvc.perform(get("/api/employee-location-permissions/by-location/" + location.getId())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].employeeName", is("Lazy Permission Test")));
+    }
+
+    @Test
+    void locationGroupPermissionsSurvivesARealOutsideOfTestTransactionRequest() throws Exception {
+        User admin = userRepository.save(new User("OIV-LGP-ADMIN", passwordEncoder.encode("x")));
+        roleAssignmentRepository.save(RoleAssignment.companyWide(admin, Role.SUPER_ADMIN));
+        LegalEntity legalEntity = legalEntityRepository.save(new LegalEntity("OIV-LE-6", "Co", "12345678"));
+        Department department = departmentRepository.save(new Department(legalEntity, "OIV-D-6", "Facilities"));
+        Location location = locationRepository.save(
+                Location.circleFence(legalEntity, "OIV-LOC-6", "Lazy Group Site", GeoPoints.of(121.5645, 25.0330), 100));
+        locationGroupPermissionService.grant(
+                admin.getId(), new LocationGroupPermissionRequest(location.getId(), department.getId(), null), null);
+
+        String token = jwtService.issueAccessToken(admin.getId(), List.of("SUPER_ADMIN"));
+
+        mockMvc.perform(get("/api/location-group-permissions")
+                        .param("locationId", location.getId().toString())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].departmentName", is("Facilities")));
     }
 }

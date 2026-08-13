@@ -15,5 +15,8 @@ public record LocationResponse(
         FenceType fenceType,
         Integer fenceRadiusMeters,
         Polygon fencePolygon,
+        boolean auxVerificationRequired,
+        String nfcTagId,
+        boolean qrCodeEnabled,
         boolean active) {
 }

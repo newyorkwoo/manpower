@@ -6,13 +6,17 @@ import com.manpower.common.exception.ResourceNotFoundException;
 import com.manpower.employees.entity.Employee;
 import com.manpower.employees.repository.EmployeeRepository;
 import com.manpower.locations.dto.EmployeeLocationPermissionRequest;
+import com.manpower.locations.dto.EmployeeLocationPermissionResponse;
 import com.manpower.locations.entity.EmployeeLocationPermission;
+import com.manpower.locations.entity.GrantType;
 import com.manpower.locations.entity.Location;
 import com.manpower.locations.entity.LocationGroupPermission;
+import com.manpower.locations.entity.PermissionSource;
 import com.manpower.locations.repository.EmployeeLocationPermissionRepository;
 import com.manpower.locations.repository.LocationGroupPermissionRepository;
 import com.manpower.locations.repository.LocationRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
@@ -98,5 +102,53 @@ public class EmployeeLocationPermissionService {
                 httpRequest);
 
         return permission;
+    }
+
+    /** "Revoke" never mutates or removes an existing row -- it inserts a new INDIVIDUAL/REVOKE row, which GeofencingService.resolveGrant's precedence rule (latest INDIVIDUAL row always wins) guarantees will override any prior grant, including group-sourced ones, without touching the read path at all. */
+    @CacheEvict(cacheNames = "authorized-locations", allEntries = true)
+    @Transactional
+    public void revoke(UUID actorUserId, UUID permissionId, HttpServletRequest httpRequest) {
+        EmployeeLocationPermission existing = employeeLocationPermissionRepository.findById(permissionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee location permission not found: " + permissionId));
+
+        locationService.validateLocationLegalEntityScope(actorUserId, existing.getEmployee().getLegalEntity().getId());
+
+        EmployeeLocationPermission override =
+                new EmployeeLocationPermission(existing.getEmployee(), existing.getLocation(), PermissionSource.INDIVIDUAL, GrantType.REVOKE);
+        override = employeeLocationPermissionRepository.save(override);
+
+        auditService.record(
+                actorUserId,
+                ActionType.LOCATION_PERMISSION_CHANGE,
+                "EmployeeLocationPermission",
+                override.getId(),
+                Map.of("employeeId", existing.getEmployee().getId().toString(), "locationId", existing.getLocation().getId().toString()),
+                Map.of("grantType", "REVOKE", "permissionSource", "INDIVIDUAL"),
+                "revoked",
+                httpRequest);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EmployeeLocationPermissionResponse> listForLocation(UUID locationId) {
+        return employeeLocationPermissionRepository.findByLocationIdOrderByGrantedAtDesc(locationId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private EmployeeLocationPermissionResponse toResponse(EmployeeLocationPermission permission) {
+        return new EmployeeLocationPermissionResponse(
+                permission.getId(),
+                permission.getEmployee().getId(),
+                permission.getEmployee().getEmployeeNo(),
+                permission.getEmployee().getName(),
+                permission.getLocation().getId(),
+                permission.isPrimary(),
+                permission.getPermissionSource(),
+                permission.getGrantType(),
+                permission.getSourceGroupPermission() == null ? null : permission.getSourceGroupPermission().getId(),
+                permission.getGrantedBy() == null ? null : permission.getGrantedBy().getEmployeeNo(),
+                permission.getGrantedAt(),
+                permission.getEffectiveFrom(),
+                permission.getEffectiveTo());
     }
 }

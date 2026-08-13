@@ -1,7 +1,9 @@
 package com.manpower.locations.web;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Transactional
 class LocationControllerIntegrationTest extends AbstractIntegrationTest {
@@ -36,6 +40,8 @@ class LocationControllerIntegrationTest extends AbstractIntegrationTest {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private JwtService jwtService;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void creatingALocationAcceptsAndReturnsGeoJsonPointShape() throws Exception {
@@ -65,6 +71,93 @@ class LocationControllerIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.point.type", org.hamcrest.Matchers.is("Point")))
                 .andExpect(jsonPath("$.point.coordinates[0]", org.hamcrest.Matchers.closeTo(121.5645, 0.0001)))
                 .andExpect(jsonPath("$.point.coordinates[1]", org.hamcrest.Matchers.closeTo(25.0330, 0.0001)));
+    }
+
+    @Test
+    void creatingAPolygonFenceLocationRoundTripsTheGeoJsonPolygonShape() throws Exception {
+        // Previously there was no GeoJSON (de)serializer at all for Polygon -- this is the
+        // first test to ever exercise this path end-to-end.
+        LegalEntity legalEntity = legalEntityRepository.save(new LegalEntity("LOC-POLY-LE", "Poly Co", "12345678"));
+        User admin = userRepository.save(new User("LOC-POLY-ADMIN", passwordEncoder.encode("x")));
+        roleAssignmentRepository.save(RoleAssignment.companyWide(admin, Role.SUPER_ADMIN));
+        String token = jwtService.issueAccessToken(admin.getId(), List.of("SUPER_ADMIN"));
+
+        String body = """
+                {
+                  "code": "LOC-POLY-1",
+                  "name": "Polygon Test Site",
+                  "legalEntityId": "%s",
+                  "point": {"type": "Point", "coordinates": [121.5645, 25.0330]},
+                  "fenceType": "POLYGON",
+                  "fencePolygon": {
+                    "type": "Polygon",
+                    "coordinates": [[[121.5640, 25.0325], [121.5650, 25.0325], [121.5650, 25.0335], [121.5640, 25.0335]]]
+                  }
+                }
+                """.formatted(legalEntity.getId());
+
+        mockMvc.perform(post("/api/locations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType("application/json")
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fenceType", org.hamcrest.Matchers.is("POLYGON")))
+                .andExpect(jsonPath("$.fencePolygon.type", org.hamcrest.Matchers.is("Polygon")))
+                .andExpect(jsonPath("$.fencePolygon.coordinates[0]", org.hamcrest.Matchers.hasSize(5)))
+                .andExpect(jsonPath("$.fencePolygon.coordinates[0][0][0]", org.hamcrest.Matchers.closeTo(121.5640, 0.0001)));
+    }
+
+    @Test
+    void updatingALocationChangesItsFieldsAndDeactivatingItSetsActiveFalse() throws Exception {
+        LegalEntity legalEntity = legalEntityRepository.save(new LegalEntity("LOC-UPD-LE", "Update Co", "12345678"));
+        User admin = userRepository.save(new User("LOC-UPD-ADMIN", passwordEncoder.encode("x")));
+        roleAssignmentRepository.save(RoleAssignment.companyWide(admin, Role.SUPER_ADMIN));
+        String token = jwtService.issueAccessToken(admin.getId(), List.of("SUPER_ADMIN"));
+
+        String createBody = """
+                {
+                  "code": "LOC-UPD-1",
+                  "name": "Original Name",
+                  "legalEntityId": "%s",
+                  "point": {"type": "Point", "coordinates": [121.5645, 25.0330]},
+                  "fenceType": "CIRCLE",
+                  "fenceRadiusMeters": 100
+                }
+                """.formatted(legalEntity.getId());
+        String createdJson = mockMvc.perform(post("/api/locations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType("application/json")
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode created = objectMapper.readTree(createdJson);
+        String id = created.get("id").asText();
+
+        String updateBody = """
+                {
+                  "code": "LOC-UPD-1",
+                  "name": "Renamed Site",
+                  "legalEntityId": "%s",
+                  "point": {"type": "Point", "coordinates": [121.5645, 25.0330]},
+                  "fenceType": "CIRCLE",
+                  "fenceRadiusMeters": 150,
+                  "active": true
+                }
+                """.formatted(legalEntity.getId());
+        mockMvc.perform(put("/api/locations/" + id)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType("application/json")
+                        .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name", org.hamcrest.Matchers.is("Renamed Site")))
+                .andExpect(jsonPath("$.fenceRadiusMeters", org.hamcrest.Matchers.is(150)));
+
+        mockMvc.perform(delete("/api/locations/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/locations").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id=='" + id + "')].active", org.hamcrest.Matchers.contains(false)));
     }
 
     @Test

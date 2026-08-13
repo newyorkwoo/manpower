@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 
+/** auxVerificationRequired/qrCodeEnabled are boxed Boolean, not primitive -- callers (including older test bodies) that omit them entirely must not fail JSON binding; LocationService treats a missing value as false. */
 public record LocationCreateRequest(
         @NotBlank String code,
         @NotBlank String name,
@@ -17,5 +18,8 @@ public record LocationCreateRequest(
         @NotNull Point point,
         @NotNull FenceType fenceType,
         @Min(50) @Max(200) Integer fenceRadiusMeters,
-        Polygon fencePolygon) {
+        Polygon fencePolygon,
+        Boolean auxVerificationRequired,
+        String nfcTagId,
+        Boolean qrCodeEnabled) {
 }

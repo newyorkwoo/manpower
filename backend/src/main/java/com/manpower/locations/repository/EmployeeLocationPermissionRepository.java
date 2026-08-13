@@ -26,4 +26,10 @@ public interface EmployeeLocationPermissionRepository extends JpaRepository<Empl
               AND p.effectiveFrom <= :asOf AND (p.effectiveTo IS NULL OR p.effectiveTo >= :asOf)
             """)
     List<EmployeeLocationPermission> findActiveForEmployee(@Param("employeeId") UUID employeeId, @Param("asOf") LocalDate asOf);
+
+    /** Admin-facing "who currently has access to this location" view -- includes full grant/revoke history, not just the currently-active rows. */
+    List<EmployeeLocationPermission> findByLocationIdOrderByGrantedAtDesc(UUID locationId);
+
+    /** Rows fanned out from a given group grant -- used by LocationGroupPermissionService.resync (diff against current department/job-group membership) and .revoke (expire only these). */
+    List<EmployeeLocationPermission> findBySourceGroupPermissionId(UUID sourceGroupPermissionId);
 }

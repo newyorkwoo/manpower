@@ -1,10 +1,13 @@
 package com.manpower.organizations.web;
 
 import com.manpower.organizations.dto.DepartmentResponse;
+import com.manpower.organizations.dto.JobGroupResponse;
 import com.manpower.organizations.dto.LegalEntityResponse;
 import com.manpower.organizations.entity.Department;
+import com.manpower.organizations.entity.JobGroup;
 import com.manpower.organizations.entity.LegalEntity;
 import com.manpower.organizations.repository.DepartmentRepository;
+import com.manpower.organizations.repository.JobGroupRepository;
 import com.manpower.organizations.repository.LegalEntityRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -25,10 +28,15 @@ public class OrganizationController {
 
     private final LegalEntityRepository legalEntityRepository;
     private final DepartmentRepository departmentRepository;
+    private final JobGroupRepository jobGroupRepository;
 
-    public OrganizationController(LegalEntityRepository legalEntityRepository, DepartmentRepository departmentRepository) {
+    public OrganizationController(
+            LegalEntityRepository legalEntityRepository,
+            DepartmentRepository departmentRepository,
+            JobGroupRepository jobGroupRepository) {
         this.legalEntityRepository = legalEntityRepository;
         this.departmentRepository = departmentRepository;
+        this.jobGroupRepository = jobGroupRepository;
     }
 
     @GetMapping("/api/legal-entities")
@@ -51,6 +59,14 @@ public class OrganizationController {
                 .map(d -> new DepartmentResponse(
                         d.getId(), d.getLegalEntity().getId(), d.getCode(), d.getName(),
                         d.getParent() == null ? null : d.getParent().getId(), d.isActive()))
+                .toList();
+    }
+
+    @GetMapping("/api/job-groups")
+    public List<JobGroupResponse> jobGroups() {
+        return jobGroupRepository.findAll().stream()
+                .sorted(Comparator.comparing(JobGroup::getCode))
+                .map(jg -> new JobGroupResponse(jg.getId(), jg.getCode(), jg.getName(), jg.isActive()))
                 .toList();
     }
 }

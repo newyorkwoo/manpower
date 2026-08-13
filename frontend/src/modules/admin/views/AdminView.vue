@@ -4,6 +4,7 @@ import AuditLogAdminPanel from '../components/AuditLogAdminPanel.vue'
 import DataSubjectRequestAdminPanel from '../components/DataSubjectRequestAdminPanel.vue'
 import HolidayAdminPanel from '../components/HolidayAdminPanel.vue'
 import LeaveBalanceAdminPanel from '../components/LeaveBalanceAdminPanel.vue'
+import LocationAdminPanel from '../components/LocationAdminPanel.vue'
 import RoleAssignmentAdminPanel from '../components/RoleAssignmentAdminPanel.vue'
 
 const TABS = [
@@ -11,6 +12,7 @@ const TABS = [
   { key: 'privacy-requests', label: '個資請求' },
   { key: 'leave-balances', label: '假別餘額' },
   { key: 'roles', label: '角色權限' },
+  { key: 'locations', label: '打卡地點' },
   { key: 'audit-log', label: '稽核紀錄' },
 ]
 
@@ -37,6 +39,7 @@ const activeTab = ref('holidays')
     <DataSubjectRequestAdminPanel v-else-if="activeTab === 'privacy-requests'" />
     <LeaveBalanceAdminPanel v-else-if="activeTab === 'leave-balances'" />
     <RoleAssignmentAdminPanel v-else-if="activeTab === 'roles'" />
+    <LocationAdminPanel v-else-if="activeTab === 'locations'" />
     <AuditLogAdminPanel v-else-if="activeTab === 'audit-log'" />
   </div>
 </template>

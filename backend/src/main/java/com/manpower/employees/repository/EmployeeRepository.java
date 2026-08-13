@@ -17,4 +17,9 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSp
     boolean existsByNationalIdIndex(String nationalIdIndex);
 
     List<Employee> findByEmploymentStatus(EmploymentStatus employmentStatus);
+
+    /** Group-location-permission fan-out (LocationGroupPermissionService) needs the current member roster of a department/job-group -- inactive employees are deliberately excluded, matching GeofencingService's own scope. */
+    List<Employee> findByDepartmentIdAndActiveTrue(UUID departmentId);
+
+    List<Employee> findByJobGroupIdAndActiveTrue(UUID jobGroupId);
 }
