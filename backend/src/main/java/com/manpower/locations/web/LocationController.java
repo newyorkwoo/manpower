@@ -5,7 +5,6 @@ import com.manpower.accounts.security.RoleGuard;
 import com.manpower.locations.dto.LocationCreateRequest;
 import com.manpower.locations.dto.LocationResponse;
 import com.manpower.locations.dto.LocationUpdateRequest;
-import com.manpower.locations.repository.LocationRepository;
 import com.manpower.locations.service.LocationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -27,17 +26,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/locations")
 public class LocationController {
 
-    private final LocationRepository locationRepository;
     private final LocationService locationService;
     private final RoleGuard roleGuard;
     private final CurrentUserService currentUserService;
 
     public LocationController(
-            LocationRepository locationRepository,
             LocationService locationService,
             RoleGuard roleGuard,
             CurrentUserService currentUserService) {
-        this.locationRepository = locationRepository;
         this.locationService = locationService;
         this.roleGuard = roleGuard;
         this.currentUserService = currentUserService;
@@ -46,7 +42,7 @@ public class LocationController {
     @GetMapping
     public Page<LocationResponse> list(Pageable pageable) {
         roleGuard.requireAdmin();
-        return locationRepository.findAll(pageable).map(locationService::toResponse);
+        return locationService.list(currentUserService.requireCurrentUserId(), pageable).map(locationService::toResponse);
     }
 
     @PostMapping

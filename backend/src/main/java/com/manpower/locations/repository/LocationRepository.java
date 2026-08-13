@@ -1,13 +1,18 @@
 package com.manpower.locations.repository;
 
 import com.manpower.locations.entity.Location;
+import java.util.Collection;
 import java.util.UUID;
 import org.locationtech.jts.geom.Point;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface LocationRepository extends JpaRepository<Location, UUID> {
+
+    Page<Location> findByLegalEntity_IdIn(Collection<UUID> legalEntityIds, Pageable pageable);
 
     /** ST_DWithin on the geography column -- radius is meters, native to the geography type (no manual projection needed). */
     @Query(

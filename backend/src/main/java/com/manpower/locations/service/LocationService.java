@@ -17,6 +17,8 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +49,20 @@ public class LocationService {
         }
     }
 
+    /**
+     * A LEGAL_ENTITY-scoped admin only sees locations within their own scope here --
+     * mirrors the write-side {@link #validateLocationLegalEntityScope} check instead of
+     * the unscoped {@code locationRepository.findAll()} this used to be, which let a
+     * scoped admin read every legal entity's locations even though create/update/
+     * deactivate all correctly reject anything outside their scope.
+     */
+    public Page<Location> list(UUID actorUserId, Pageable pageable) {
+        var scope = scopeResolutionService.adminLegalEntityScope(actorUserId, LocalDate.now());
+        return scope.unrestricted()
+                ? locationRepository.findAll(pageable)
+                : locationRepository.findByLegalEntity_IdIn(scope.legalEntityIds(), pageable);
+    }
+
     @Transactional
     public Location create(UUID actorUserId, LocationCreateRequest request) {
         validateLocationLegalEntityScope(actorUserId, request.legalEntityId());
@@ -75,10 +91,16 @@ public class LocationService {
     @CacheEvict(cacheNames = "authorized-locations", allEntries = true)
     @Transactional
     public Location update(UUID actorUserId, UUID locationId, LocationUpdateRequest request) {
-        validateLocationLegalEntityScope(actorUserId, request.legalEntityId());
-
         Location location = locationRepository.findById(locationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found: " + locationId));
+        // Check the location's CURRENT legal entity, not just the requested target -- a
+        // LEGAL_ENTITY-scoped admin must not be able to reach into another legal entity's
+        // location just because the request's destination entity is inside their own
+        // scope (was: only the target was checked, letting a scoped admin repoint any
+        // location system-wide into their own entity).
+        validateLocationLegalEntityScope(actorUserId, location.getLegalEntity().getId());
+        validateLocationLegalEntityScope(actorUserId, request.legalEntityId());
+
         LegalEntity legalEntity = legalEntityRepository.findById(request.legalEntityId())
                 .orElseThrow(() -> new ResourceNotFoundException("Legal entity not found: " + request.legalEntityId()));
 
