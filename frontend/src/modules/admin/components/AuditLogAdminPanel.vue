@@ -32,6 +32,7 @@ onMounted(loadLogs)
       v-else
       :columns="[
         { key: 'timestamp', label: '時間' },
+        { key: 'actorName', label: '修改人' },
         { key: 'actionType', label: '動作' },
         { key: 'targetType', label: '對象類型' },
         { key: 'reason', label: '原因' },
@@ -40,6 +41,7 @@ onMounted(loadLogs)
       empty-text="尚無稽核紀錄。"
     >
       <template #cell-timestamp="{ value }">{{ new Date(value).toLocaleString('zh-TW') }}</template>
+      <template #cell-actorName="{ value }">{{ value || '—' }}</template>
       <template #cell-reason="{ value }">{{ value || '—' }}</template>
     </DataTable>
   </div>

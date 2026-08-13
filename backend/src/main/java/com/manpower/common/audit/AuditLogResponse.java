@@ -8,6 +8,7 @@ public record AuditLogResponse(
         UUID id,
         OffsetDateTime timestamp,
         UUID actorId,
+        String actorName,
         String actionType,
         String targetType,
         UUID targetId,
