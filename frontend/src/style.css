@@ -247,6 +247,11 @@ textarea {
   font-size: 0.85rem;
 }
 
+.success-text {
+  color: var(--ok);
+  font-size: 0.85rem;
+}
+
 .muted {
   color: var(--text-muted);
   font-size: 0.9rem;

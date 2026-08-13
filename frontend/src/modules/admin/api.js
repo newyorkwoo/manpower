@@ -36,6 +36,10 @@ export function fetchEmployeeByNo(employeeNo) {
   return apiClient.get('/api/employees', { params: { employeeNo } })
 }
 
+export function createEmployee(payload) {
+  return apiClient.post('/api/employees', payload)
+}
+
 export function fetchRoleAssignments(employeeNo) {
   return apiClient.get('/api/role-assignments', { params: { employeeNo } })
 }

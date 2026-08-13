@@ -2,12 +2,14 @@
 import { ref } from 'vue'
 import AuditLogAdminPanel from '../components/AuditLogAdminPanel.vue'
 import DataSubjectRequestAdminPanel from '../components/DataSubjectRequestAdminPanel.vue'
+import EmployeeAdminPanel from '../components/EmployeeAdminPanel.vue'
 import HolidayAdminPanel from '../components/HolidayAdminPanel.vue'
 import LeaveBalanceAdminPanel from '../components/LeaveBalanceAdminPanel.vue'
 import LocationAdminPanel from '../components/LocationAdminPanel.vue'
 import RoleAssignmentAdminPanel from '../components/RoleAssignmentAdminPanel.vue'
 
 const TABS = [
+  { key: 'employees', label: '員工管理' },
   { key: 'holidays', label: '假日設定' },
   { key: 'privacy-requests', label: '個資請求' },
   { key: 'leave-balances', label: '假別餘額' },
@@ -16,7 +18,7 @@ const TABS = [
   { key: 'audit-log', label: '稽核紀錄' },
 ]
 
-const activeTab = ref('holidays')
+const activeTab = ref('employees')
 </script>
 
 <template>
@@ -35,7 +37,8 @@ const activeTab = ref('holidays')
       </button>
     </div>
 
-    <HolidayAdminPanel v-if="activeTab === 'holidays'" />
+    <EmployeeAdminPanel v-if="activeTab === 'employees'" />
+    <HolidayAdminPanel v-else-if="activeTab === 'holidays'" />
     <DataSubjectRequestAdminPanel v-else-if="activeTab === 'privacy-requests'" />
     <LeaveBalanceAdminPanel v-else-if="activeTab === 'leave-balances'" />
     <RoleAssignmentAdminPanel v-else-if="activeTab === 'roles'" />
