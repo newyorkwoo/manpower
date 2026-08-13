@@ -52,6 +52,29 @@ public interface PunchRecordRepository extends JpaRepository<PunchRecord, UUID>,
             nativeQuery = true)
     List<Object[]> monthlyPunchStats(@Param("employeeIds") List<UUID> employeeIds, @Param("year") int year, @Param("month") int month);
 
+    /**
+     * Raw (employeeId, effective-at, punchType, isAnomaly) tuples for a date range --
+     * deliberately NOT grouped by day in SQL (unlike monthlyPunchStats): JPQL, not
+     * native SQL, so effective_at stays the entity's own OffsetDateTime mapping
+     * instead of guessing how the driver surfaces a native timestamptz aggregate.
+     * ReportService groups these into per-employee-per-day rows in Java, the same way
+     * monthlyLeaveDays already does non-trivial aggregation Java-side.
+     */
+    @Query("""
+            SELECT p.employee.id,
+                   CASE WHEN p.effectiveTimestamp IS NOT NULL THEN p.effectiveTimestamp ELSE p.timestamp END,
+                   p.punchType,
+                   p.anomaly
+            FROM PunchRecord p
+            WHERE p.employee.id IN :employeeIds
+              AND (CASE WHEN p.effectiveTimestamp IS NOT NULL THEN p.effectiveTimestamp ELSE p.timestamp END) >= :rangeStart
+              AND (CASE WHEN p.effectiveTimestamp IS NOT NULL THEN p.effectiveTimestamp ELSE p.timestamp END) < :rangeEnd
+            """)
+    List<Object[]> findEffectivePunchesInRange(
+            @Param("employeeIds") List<UUID> employeeIds,
+            @Param("rangeStart") OffsetDateTime rangeStart,
+            @Param("rangeEnd") OffsetDateTime rangeEnd);
+
     long countByTimestampBefore(OffsetDateTime cutoff);
 
     /**

@@ -2,6 +2,7 @@ package com.manpower.reports.web;
 
 import com.manpower.accounts.security.CurrentUserService;
 import com.manpower.accounts.security.RoleGuard;
+import com.manpower.reports.dto.DailyAttendanceRow;
 import com.manpower.reports.dto.LeaveBalanceRow;
 import com.manpower.reports.dto.MonthlyAttendanceRow;
 import com.manpower.reports.dto.OvertimePayrollRow;
@@ -56,6 +57,36 @@ public class ReportController {
         this.roleGuard = roleGuard;
         this.currentUserService = currentUserService;
         this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/daily-attendance")
+    public void dailyAttendance(
+            @RequestParam String startDate, @RequestParam String endDate,
+            @RequestParam(required = false) String export, HttpServletRequest httpRequest, HttpServletResponse httpResponse)
+            throws IOException {
+        roleGuard.requireManager();
+        UUID actorId = currentUserService.requireCurrentUserId();
+        LocalDate start = LocalDate.parse(startDate);
+        LocalDate end = LocalDate.parse(endDate);
+        List<DailyAttendanceRow> rows = reportService.buildDailyAttendanceRows(actorId, start, end);
+
+        if ("csv".equals(export)) {
+            dataExportRateLimiter.checkAndRecord(actorId);
+            reportService.recordReportExport(
+                    actorId, "每日出勤報表", rows.size(), Map.of("startDate", startDate, "endDate", endDate), httpRequest);
+            csvExportService.write(
+                    httpResponse, "daily-attendance-%s-%s.csv".formatted(startDate, endDate),
+                    List.of("員工編號", "姓名", "部門", "日期", "上班時間", "下班時間", "工時", "異常次數"),
+                    rows.stream().map(r -> List.of(
+                            r.employeeNo(), r.name(), r.department(), r.date().toString(),
+                            r.clockInTime() == null ? "" : r.clockInTime().toString(),
+                            r.clockOutTime() == null ? "" : r.clockOutTime().toString(),
+                            r.workedHours() == null ? "" : r.workedHours().toString(),
+                            String.valueOf(r.anomalyCount())))
+                            .toList());
+            return;
+        }
+        writeJson(httpResponse, Map.of("startDate", startDate, "endDate", endDate, "results", rows));
     }
 
     @GetMapping("/monthly-attendance")

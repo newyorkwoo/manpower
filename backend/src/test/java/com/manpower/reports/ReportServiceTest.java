@@ -8,6 +8,9 @@ import com.manpower.accounts.entity.RoleAssignment;
 import com.manpower.accounts.entity.User;
 import com.manpower.accounts.repository.RoleAssignmentRepository;
 import com.manpower.accounts.repository.UserRepository;
+import com.manpower.attendance.dto.PunchRequest;
+import com.manpower.attendance.entity.PunchType;
+import com.manpower.attendance.service.PunchService;
 import com.manpower.employees.dto.EmployeeCreateRequest;
 import com.manpower.employees.entity.Employee;
 import com.manpower.employees.service.EmployeeService;
@@ -17,6 +20,13 @@ import com.manpower.leave.entity.LeaveType;
 import com.manpower.leave.repository.LeaveRequestRepository;
 import com.manpower.leave.repository.LeaveTypeRepository;
 import com.manpower.leave.service.LeaveRequestService;
+import com.manpower.locations.entity.EmployeeLocationPermission;
+import com.manpower.locations.entity.GrantType;
+import com.manpower.locations.entity.Location;
+import com.manpower.locations.entity.PermissionSource;
+import com.manpower.locations.geo.GeoPoints;
+import com.manpower.locations.repository.EmployeeLocationPermissionRepository;
+import com.manpower.locations.repository.LocationRepository;
 import com.manpower.organizations.entity.Department;
 import com.manpower.organizations.entity.LegalEntity;
 import com.manpower.organizations.repository.DepartmentRepository;
@@ -24,8 +34,10 @@ import com.manpower.organizations.repository.LegalEntityRepository;
 import com.manpower.reports.service.ReportService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +64,14 @@ class ReportServiceTest extends AbstractIntegrationTest {
     private RoleAssignmentRepository roleAssignmentRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
+    @Autowired
+    private PunchService punchService;
+    @Autowired
+    private LocationRepository locationRepository;
+    @Autowired
+    private EmployeeLocationPermissionRepository employeeLocationPermissionRepository;
+
+    private static final org.locationtech.jts.geom.Point CENTER = GeoPoints.of(121.5645, 25.0330);
 
     @Test
     void aLeaveRequestSpanningTwoMonthsIsSplitAcrossBothMonthlyReports() {
@@ -109,6 +129,58 @@ class ReportServiceTest extends AbstractIntegrationTest {
         BigDecimal augustLeaveDays = augustRows.stream()
                 .filter(r -> r.employeeId().equals(employee.getId())).findFirst().orElseThrow().leaveDays();
         assertThat(augustLeaveDays).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void dailyAttendanceAggregatesClockInAndClockOutForTheSameDay() {
+        LegalEntity le = legalEntityRepository.save(new LegalEntity("RPT-LE-3", "Co", "12345678"));
+        Department dept = departmentRepository.save(new Department(le, "RPT-D-3", "Dept"));
+        Employee employee = employeeService.create(new EmployeeCreateRequest(
+                "RPT-E-3", "Report Employee 3", "A123456783", le.getId(), dept.getId(), null, null, LocalDate.of(2020, 1, 1)));
+        Location location = locationRepository.save(Location.circleFence(le, "RPT-LOC-3", "Site", CENTER, 100));
+        employeeLocationPermissionRepository.save(
+                new EmployeeLocationPermission(employee, location, PermissionSource.INDIVIDUAL, GrantType.GRANT));
+
+        punchService.submitPunch(
+                employee, UUID.randomUUID(),
+                new PunchRequest(location.getId(), PunchType.CLOCK_IN, CENTER, 5.0, "RPT-DEVICE-3", null, false),
+                new MockHttpServletRequest());
+        punchService.submitPunch(
+                employee, UUID.randomUUID(),
+                new PunchRequest(location.getId(), PunchType.CLOCK_OUT, CENTER, 5.0, "RPT-DEVICE-3", null, false),
+                new MockHttpServletRequest());
+
+        User admin = adminUser();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        var rows = reportService.buildDailyAttendanceRows(admin.getId(), today, today);
+
+        var row = rows.stream().filter(r -> r.employeeId().equals(employee.getId())).findFirst().orElseThrow();
+        assertThat(row.clockInTime()).isNotNull();
+        assertThat(row.clockOutTime()).isNotNull();
+        assertThat(row.workedHours()).isNotNull();
+        assertThat(row.anomalyCount()).isZero();
+    }
+
+    @Test
+    void dailyAttendanceCountsAnomalousPunchesForTheDay() {
+        LegalEntity le = legalEntityRepository.save(new LegalEntity("RPT-LE-4", "Co", "12345678"));
+        Department dept = departmentRepository.save(new Department(le, "RPT-D-4", "Dept"));
+        Employee employee = employeeService.create(new EmployeeCreateRequest(
+                "RPT-E-4", "Report Employee 4", "A123456784", le.getId(), dept.getId(), null, null, LocalDate.of(2020, 1, 1)));
+        Location location = locationRepository.save(Location.circleFence(le, "RPT-LOC-4", "Site", CENTER, 100));
+        // No EmployeeLocationPermission granted -- the punch is still recorded but flagged anomalous.
+
+        punchService.submitPunch(
+                employee, UUID.randomUUID(),
+                new PunchRequest(location.getId(), PunchType.CLOCK_IN, CENTER, 5.0, "RPT-DEVICE-4", null, false),
+                new MockHttpServletRequest());
+
+        User admin = adminUser();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        var rows = reportService.buildDailyAttendanceRows(admin.getId(), today, today);
+
+        var row = rows.stream().filter(r -> r.employeeId().equals(employee.getId())).findFirst().orElseThrow();
+        assertThat(row.anomalyCount()).isEqualTo(1);
     }
 
     private User adminUser() {

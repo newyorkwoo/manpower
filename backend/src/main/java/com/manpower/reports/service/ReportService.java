@@ -1,5 +1,6 @@
 package com.manpower.reports.service;
 
+import com.manpower.attendance.entity.PunchType;
 import com.manpower.attendance.repository.PunchRecordRepository;
 import com.manpower.common.audit.ActionType;
 import com.manpower.common.audit.AuditService;
@@ -13,14 +14,20 @@ import com.manpower.leave.repository.LeaveBalanceRepository;
 import com.manpower.leave.repository.LeaveRequestRepository;
 import com.manpower.leave.repository.OvertimeRequestRepository;
 import com.manpower.leave.service.LeaveRequestService;
+import com.manpower.reports.dto.DailyAttendanceRow;
 import com.manpower.reports.dto.LeaveBalanceRow;
 import com.manpower.reports.dto.MonthlyAttendanceRow;
 import com.manpower.reports.dto.OvertimePayrollRow;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReportService {
+
+    /** Matches AnomalyEvaluator.LOCAL_ZONE -- "same day" is Asia/Taipei local time everywhere in this app, not UTC. */
+    private static final ZoneId LOCAL_ZONE = ZoneId.of("Asia/Taipei");
 
     private final EmployeeRepository employeeRepository;
     private final EmployeeVisibilityService employeeVisibilityService;
@@ -121,6 +131,80 @@ public class ReportService {
 
         totals.replaceAll((employeeId, total) -> total.setScale(2, RoundingMode.HALF_UP));
         return totals;
+    }
+
+    /**
+     * One row per employee per day that has at least one punch in range (absent days
+     * aren't synthesized -- that would conflate "no punch" with "on approved leave"
+     * without also joining Holiday/LeaveRequest, a different feature). Aggregation
+     * happens here in Java, not in SQL, over the raw tuples from
+     * {@link PunchRecordRepository#findEffectivePunchesInRange} -- see that query's
+     * javadoc for why.
+     */
+    @Transactional(readOnly = true)
+    public List<DailyAttendanceRow> buildDailyAttendanceRows(UUID actorUserId, LocalDate startDate, LocalDate endDate) {
+        List<Employee> employees = employeeRepository.findAll(
+                employeeVisibilityService.visibleTo(actorUserId, LocalDate.now()));
+        Map<UUID, Employee> employeeById = new HashMap<>();
+        for (Employee employee : employees) {
+            employeeById.put(employee.getId(), employee);
+        }
+        List<UUID> employeeIds = employees.stream().map(Employee::getId).toList();
+        if (employeeIds.isEmpty()) {
+            return List.of();
+        }
+
+        // Asia/Taipei, not UTC -- "same day" for attendance purposes is defined in
+        // local time everywhere else in this app (see AnomalyEvaluator.LOCAL_ZONE /
+        // hasCrossLocationPunchToday); a punch between local midnight and 08:00 would
+        // otherwise land in the previous UTC day's report.
+        OffsetDateTime rangeStart = startDate.atStartOfDay(LOCAL_ZONE).toOffsetDateTime();
+        OffsetDateTime rangeEnd = endDate.plusDays(1).atStartOfDay(LOCAL_ZONE).toOffsetDateTime();
+
+        Map<UUID, Map<LocalDate, DayAggregate>> byEmployeeAndDay = new HashMap<>();
+        for (Object[] row : punchRecordRepository.findEffectivePunchesInRange(employeeIds, rangeStart, rangeEnd)) {
+            UUID employeeId = (UUID) row[0];
+            OffsetDateTime effectiveAt = (OffsetDateTime) row[1];
+            PunchType punchType = (PunchType) row[2];
+            boolean isAnomaly = (Boolean) row[3];
+
+            DayAggregate aggregate = byEmployeeAndDay
+                    .computeIfAbsent(employeeId, id -> new HashMap<>())
+                    .computeIfAbsent(effectiveAt.atZoneSameInstant(LOCAL_ZONE).toLocalDate(), day -> new DayAggregate());
+            if (punchType == PunchType.CLOCK_IN && (aggregate.clockIn == null || effectiveAt.isBefore(aggregate.clockIn))) {
+                aggregate.clockIn = effectiveAt;
+            }
+            if (punchType == PunchType.CLOCK_OUT && (aggregate.clockOut == null || effectiveAt.isAfter(aggregate.clockOut))) {
+                aggregate.clockOut = effectiveAt;
+            }
+            if (isAnomaly) {
+                aggregate.anomalyCount++;
+            }
+        }
+
+        List<DailyAttendanceRow> rows = new ArrayList<>();
+        for (Map.Entry<UUID, Map<LocalDate, DayAggregate>> employeeEntry : byEmployeeAndDay.entrySet()) {
+            Employee employee = employeeById.get(employeeEntry.getKey());
+            for (Map.Entry<LocalDate, DayAggregate> dayEntry : employeeEntry.getValue().entrySet()) {
+                DayAggregate aggregate = dayEntry.getValue();
+                BigDecimal workedHours = null;
+                if (aggregate.clockIn != null && aggregate.clockOut != null && aggregate.clockOut.isAfter(aggregate.clockIn)) {
+                    workedHours = BigDecimal.valueOf(Duration.between(aggregate.clockIn, aggregate.clockOut).toMinutes())
+                            .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+                }
+                rows.add(new DailyAttendanceRow(
+                        employee.getId(), employee.getEmployeeNo(), employee.getName(), employee.getDepartment().getName(),
+                        dayEntry.getKey(), aggregate.clockIn, aggregate.clockOut, workedHours, aggregate.anomalyCount));
+            }
+        }
+        rows.sort(Comparator.comparing(DailyAttendanceRow::date).thenComparing(DailyAttendanceRow::employeeNo));
+        return rows;
+    }
+
+    private static final class DayAggregate {
+        private OffsetDateTime clockIn;
+        private OffsetDateTime clockOut;
+        private int anomalyCount;
     }
 
     @Transactional(readOnly = true)

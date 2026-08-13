@@ -4,17 +4,42 @@ import ReportPanel from '../components/ReportPanel.vue'
 import { REPORT_ENDPOINTS } from '../api'
 
 const TABS = [
+  { key: 'daily', label: '出勤日報表' },
   { key: 'attendance', label: '出勤月報表' },
   { key: 'overtime', label: '加班費對接' },
   { key: 'leave', label: '特休餘額' },
 ]
 
-const activeTab = ref('attendance')
+const activeTab = ref('daily')
 
 const now = new Date()
+const today = now.toISOString().slice(0, 10)
 const yearMonthFilters = [
   { key: 'year', label: '年', type: 'number', default: () => now.getFullYear() },
   { key: 'month', label: '月', type: 'number', inputProps: { min: 1, max: 12 }, default: () => now.getMonth() + 1 },
+]
+
+const dateRangeFilters = [
+  { key: 'startDate', label: '開始日期', type: 'date', default: () => today },
+  { key: 'endDate', label: '結束日期', type: 'date', default: () => today },
+]
+
+function formatTime(value) {
+  if (!value) {
+    return '—'
+  }
+  return new Date(value).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+const dailyAttendanceColumns = [
+  { key: 'employeeNo', label: '員工編號' },
+  { key: 'name', label: '姓名' },
+  { key: 'department', label: '部門' },
+  { key: 'date', label: '日期' },
+  { key: 'clockInTime', label: '上班時間', format: (value) => formatTime(value) },
+  { key: 'clockOutTime', label: '下班時間', format: (value) => formatTime(value) },
+  { key: 'workedHours', label: '工時', format: (value) => value ?? '—' },
+  { key: 'anomalyCount', label: '異常次數' },
 ]
 
 const monthlyAttendanceColumns = [
@@ -68,7 +93,17 @@ const asOfFilter = [
     </div>
 
     <ReportPanel
-      v-if="activeTab === 'attendance'"
+      v-if="activeTab === 'daily'"
+      title="出勤日報表"
+      description="依日期區間列出每位同仁每天的上下班時間、工時與異常次數，只列出當天有打卡紀錄的人。"
+      :endpoint="REPORT_ENDPOINTS.dailyAttendance"
+      :columns="dailyAttendanceColumns"
+      :filters="dateRangeFilters"
+      export-filename-prefix="daily-attendance"
+      empty-text="此區間內沒有可見的打卡紀錄。"
+    />
+    <ReportPanel
+      v-else-if="activeTab === 'attendance'"
       title="出勤月報表"
       :endpoint="REPORT_ENDPOINTS.monthlyAttendance"
       :columns="monthlyAttendanceColumns"
