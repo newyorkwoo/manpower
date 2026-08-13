@@ -37,7 +37,19 @@
       "Bash(curl -s -X POST http://localhost:8000/api/auth/token/ -H \"Content-Type: application/json\" -d '{\"employee_no\":\"SMOKE001\",\"password\":\"smoke-test-pw-123\"}')",
       "Bash(git -C /Users/steven/Documents/myproject/manpower rm -q backend/apps/compliance/management/commands/sync_annual_leave_balances.py)",
       "Bash(docker compose stop worker beat 2>&1 | tail -5 *)",
-      "Bash(curl -s http://localhost:5173/)"
+      "Bash(curl -s http://localhost:5173/)",
+      "Bash(java -version)",
+      "Bash(/usr/libexec/java_home -V)",
+      "Bash(/opt/homebrew/opt/openjdk/bin/java -version)",
+      "Read(//opt/homebrew/Cellar/**)",
+      "Bash(export JAVA_HOME=/opt/homebrew/opt/openjdk)",
+      "Bash(./mvnw -q -B clean compile)",
+      "Bash(./mvnw -B test)",
+      "Bash(npm test *)",
+      "Bash(./mvnw -q -B clean compile -Dmaven.compiler.showWarnings=true -Dmaven.compiler.compilerArgument=-Xlint:all)",
+      "Bash(xargs -I{} echo {})",
+      "Bash(./mvnw -q -B test)",
+      "Bash(echo \"BACKEND_EXIT=$?\")"
     ],
     "additionalDirectories": [
       "/Users/steven/Documents/myproject/manpower/backend"

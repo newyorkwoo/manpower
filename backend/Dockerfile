@@ -1,4 +1,4 @@
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.9-eclipse-temurin-25 AS build
 
 WORKDIR /build
 
@@ -11,7 +11,7 @@ COPY src/ src/
 # they run separately via `mvn verify` in CI / local dev, not as part of this build.
 RUN mvn -q -B clean package -DskipTests
 
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:25-jre-jammy
 
 RUN groupadd --system spring && useradd --system --gid spring spring
 USER spring:spring
