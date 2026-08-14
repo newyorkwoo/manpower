@@ -22,10 +22,11 @@ const props = defineProps({
   fenceType: { type: String, default: 'CIRCLE' }, // CIRCLE | POLYGON
   radiusMeters: { type: Number, default: 100 },
   polygonPoints: { type: Array, default: () => [] }, // [{ lat, lng }]
+  polygonClosed: { type: Boolean, default: false },
   height: { type: String, default: '320px' },
 })
 
-const emit = defineEmits(['update:center', 'update:polygonPoints'])
+const emit = defineEmits(['update:center', 'update:polygonPoints', 'update:polygonClosed'])
 
 const DEFAULT_CENTER = { lat: 25.033, lng: 121.5645 } // Taipei -- arbitrary fallback when no location is set yet.
 
@@ -48,20 +49,39 @@ onMounted(() => {
 
   map.on('click', (event) => {
     if (props.fenceType === 'POLYGON') {
+      if (props.polygonClosed) return // closed -- drag existing vertices or undo/clear to keep editing
       emit('update:polygonPoints', [...props.polygonPoints, { lat: event.latlng.lat, lng: event.latlng.lng }])
     } else {
       emit('update:center', { lat: event.latlng.lat, lng: event.latlng.lng })
     }
   })
 
+  window.addEventListener('keydown', handleKeydown)
+
   redrawCenter()
   redrawPolygon()
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
   map?.remove()
   map = null
 })
+
+// Pressing "c" connects the last vertex back to the first, closing the polygon.
+// Ignored while typing elsewhere on the page (inputs/textareas/selects) so it doesn't
+// hijack a stray "c" keystroke in the address or name field.
+function handleKeydown(event) {
+  if (event.key !== 'c' && event.key !== 'C') return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const target = event.target
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+    return
+  }
+  if (props.fenceType !== 'POLYGON' || props.polygonClosed) return
+  if (props.polygonPoints.length < 3) return
+  emit('update:polygonClosed', true)
+}
 
 function redrawCenter() {
   if (!map) return
@@ -115,25 +135,34 @@ function redrawPolygon() {
     polygonMarkers.push(marker)
   })
 
-  if (props.polygonPoints.length >= 3) {
+  if (props.polygonClosed && props.polygonPoints.length >= 3) {
+    // Closed: a filled ring, with the last vertex connected back to the first.
     polygonOverlay = L.polygon(
       props.polygonPoints.map((p) => [p.lat, p.lng]),
       { color: '#8f7132', fillColor: '#b9974a', fillOpacity: 0.15 },
+    ).addTo(map)
+  } else if (props.polygonPoints.length >= 2) {
+    // Still drawing: an open path, not yet connecting the last point back to the first.
+    polygonOverlay = L.polyline(
+      props.polygonPoints.map((p) => [p.lat, p.lng]),
+      { color: '#8f7132', dashArray: '6 6' },
     ).addTo(map)
   }
 }
 
 function clearPolygon() {
   emit('update:polygonPoints', [])
+  emit('update:polygonClosed', false)
 }
 
 function undoLastPolygonPoint() {
   emit('update:polygonPoints', props.polygonPoints.slice(0, -1))
+  emit('update:polygonClosed', false)
 }
 
 watch(() => [props.center, props.fenceType], redrawCenter, { deep: true })
 watch(() => props.radiusMeters, redrawCenter)
-watch(() => [props.polygonPoints, props.fenceType], redrawPolygon, { deep: true })
+watch(() => [props.polygonPoints, props.fenceType, props.polygonClosed], redrawPolygon, { deep: true })
 
 defineExpose({ clearPolygon, undoLastPolygonPoint })
 </script>
@@ -144,7 +173,9 @@ defineExpose({ clearPolygon, undoLastPolygonPoint })
     <div v-if="fenceType === 'POLYGON'" class="row">
       <button class="btn btn-secondary" type="button" @click="undoLastPolygonPoint">復原上一點</button>
       <button class="btn btn-secondary" type="button" @click="clearPolygon">清除重畫</button>
-      <span class="muted">已選 {{ polygonPoints.length }} 個頂點（至少 3 個才會顯示圍籬）</span>
+      <span v-if="polygonClosed" class="muted">圍籬已封閉（{{ polygonPoints.length }} 個頂點）。按「復原上一點」可重新編輯。</span>
+      <span v-else-if="polygonPoints.length >= 3" class="muted">已選 {{ polygonPoints.length }} 個頂點，按 <strong>C</strong> 鍵將最後一點連回起點、完成圍籬。</span>
+      <span v-else class="muted">已選 {{ polygonPoints.length }} 個頂點（至少 3 個才能按 C 鍵封閉圍籬）。</span>
     </div>
     <p v-else class="muted">點擊地圖設定中心點，或拖曳圖釘微調位置。</p>
   </div>

@@ -23,6 +23,7 @@ function blankForm() {
     center: null,
     radiusMeters: 100,
     polygonPoints: [],
+    polygonClosed: false,
     auxVerificationRequired: false,
     nfcTagId: '',
     qrCodeEnabled: false,
@@ -117,6 +118,7 @@ function resetForm() {
 
 function startEdit(location) {
   editingId.value = location.id
+  const polygonPoints = polygonRingToPoints(location.fencePolygon)
   form.value = {
     code: location.code,
     name: location.name,
@@ -125,7 +127,10 @@ function startEdit(location) {
     fenceType: location.fenceType,
     center: location.point ? { lat: location.point.coordinates[1], lng: location.point.coordinates[0] } : null,
     radiusMeters: location.fenceRadiusMeters || 100,
-    polygonPoints: polygonRingToPoints(location.fencePolygon),
+    polygonPoints,
+    // An existing saved polygon is already a valid, closed fence -- show it that way
+    // instead of forcing the admin to press "C" again just to see the fill.
+    polygonClosed: polygonPoints.length >= 3,
     auxVerificationRequired: location.auxVerificationRequired,
     nfcTagId: location.nfcTagId || '',
     qrCodeEnabled: location.qrCodeEnabled,
@@ -351,8 +356,10 @@ onMounted(() => {
           :fence-type="form.fenceType"
           :radius-meters="form.radiusMeters"
           :polygon-points="form.polygonPoints"
+          :polygon-closed="form.polygonClosed"
           @update:center="form.center = $event"
           @update:polygon-points="form.polygonPoints = $event"
+          @update:polygon-closed="form.polygonClosed = $event"
         />
 
         <div class="row">
