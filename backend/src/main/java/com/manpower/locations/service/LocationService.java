@@ -1,6 +1,7 @@
 package com.manpower.locations.service;
 
 import com.manpower.accounts.service.ScopeResolutionService;
+import com.manpower.accounts.service.ScopeResolutionService.AdminLegalEntityScope;
 import com.manpower.common.audit.ActionType;
 import com.manpower.common.audit.AuditService;
 import com.manpower.common.exception.ResourceNotFoundException;
@@ -43,7 +44,10 @@ public class LocationService {
 
     /** Moved out of the DTO/serializer layer so Admin-side callers (Phase F7) can reuse the same check, not just the API. */
     public void validateLocationLegalEntityScope(UUID actorUserId, UUID legalEntityId) {
-        var scope = scopeResolutionService.adminLegalEntityScope(actorUserId, LocalDate.now());
+        assertInScope(scopeResolutionService.adminLegalEntityScope(actorUserId, LocalDate.now()), legalEntityId);
+    }
+
+    private static void assertInScope(AdminLegalEntityScope scope, UUID legalEntityId) {
         if (!scope.unrestricted() && !scope.legalEntityIds().contains(legalEntityId)) {
             throw new LocationScopeException("Legal entity " + legalEntityId + " is outside your admin scope");
         }
@@ -91,15 +95,21 @@ public class LocationService {
     @CacheEvict(cacheNames = "authorized-locations", allEntries = true)
     @Transactional
     public Location update(UUID actorUserId, UUID locationId, LocationUpdateRequest request) {
+        AdminLegalEntityScope scope = scopeResolutionService.adminLegalEntityScope(actorUserId, LocalDate.now());
+        // Checked before loading the row (same as create()) so an out-of-scope target
+        // legal entity is rejected without ever confirming whether locationId exists.
+        assertInScope(scope, request.legalEntityId());
+
         Location location = locationRepository.findById(locationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found: " + locationId));
-        // Check the location's CURRENT legal entity, not just the requested target -- a
-        // LEGAL_ENTITY-scoped admin must not be able to reach into another legal entity's
-        // location just because the request's destination entity is inside their own
-        // scope (was: only the target was checked, letting a scoped admin repoint any
-        // location system-wide into their own entity).
-        validateLocationLegalEntityScope(actorUserId, location.getLegalEntity().getId());
-        validateLocationLegalEntityScope(actorUserId, request.legalEntityId());
+        // Also check the location's CURRENT legal entity, not just the requested target --
+        // a LEGAL_ENTITY-scoped admin must not be able to reach into another legal
+        // entity's location just because the request's destination entity is inside
+        // their own scope (was: only the target was checked, letting a scoped admin
+        // repoint any location system-wide into their own entity). This one is
+        // necessarily checked after the load, since the current entity isn't known
+        // until the row is read.
+        assertInScope(scope, location.getLegalEntity().getId());
 
         LegalEntity legalEntity = legalEntityRepository.findById(request.legalEntityId())
                 .orElseThrow(() -> new ResourceNotFoundException("Legal entity not found: " + request.legalEntityId()));
