@@ -1,7 +1,8 @@
 # Manpower — 台灣勞基法出勤/人力管理系統
 
 ## 技術棧
-- 後端：Java 17 + Spring Boot 4（Spring MVC + Spring Data JPA + Spring Security）+ Hibernate Spatial (PostGIS)
+
+- 後端：Java 25 + Spring Boot 4（Spring MVC + Spring Data JPA + Spring Security）+ Hibernate Spatial (PostGIS)
 - 前端：Vue 3 + JavaScript + Vite，法式精緻視覺（自架 Playfair Display 字體、香檳/象牙/酒紅/鼠尾草色票）
 - 資料庫：PostgreSQL + PostGIS，Flyway 管理 schema migration
 - 快取/排程/鎖：Redis（Caffeine 本地快取的跨副本失效訊號、登入鎖定計數器、ShedLock 分散式排程鎖）
