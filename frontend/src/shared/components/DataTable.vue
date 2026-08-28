@@ -15,7 +15,7 @@ defineProps({
       </tr>
     </thead>
     <tbody>
-      <tr v-for="row in rows" :key="row[rowKey]">
+      <tr v-for="(row, index) in rows" :key="row[rowKey] ?? index">
         <td v-for="col in columns" :key="col.key">
           <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]">{{ row[col.key] }}</slot>
         </td>

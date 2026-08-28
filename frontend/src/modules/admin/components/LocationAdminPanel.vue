@@ -159,6 +159,10 @@ async function handleFormSubmit() {
     setFormError({ response: { data: { detail: '多邊形圍籬至少需要 3 個頂點。' } } })
     return
   }
+  if (form.value.fenceType === 'POLYGON' && !form.value.polygonClosed) {
+    setFormError({ response: { data: { detail: '請按 C 鍵封閉多邊形圍籬後再儲存。' } } })
+    return
+  }
 
   submitting.value = true
   try {

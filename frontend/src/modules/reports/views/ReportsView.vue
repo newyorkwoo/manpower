@@ -12,8 +12,18 @@ const TABS = [
 
 const activeTab = ref('daily')
 
+// Local calendar date as yyyy-mm-dd -- NOT toISOString().slice(0, 10), which converts to
+// UTC and reports yesterday's date between local midnight and 08:00 in Asia/Taipei (UTC+8).
+function todayLocalDate() {
+  const d = new Date()
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const now = new Date()
-const today = now.toISOString().slice(0, 10)
+const today = todayLocalDate()
 const yearMonthFilters = [
   { key: 'year', label: '年', type: 'number', default: () => now.getFullYear() },
   { key: 'month', label: '月', type: 'number', inputProps: { min: 1, max: 12 }, default: () => now.getMonth() + 1 },
@@ -73,7 +83,7 @@ const leaveBalanceColumns = [
 ]
 
 const asOfFilter = [
-  { key: 'asOf', label: '查詢基準日', type: 'date', default: () => new Date().toISOString().slice(0, 10) },
+  { key: 'asOf', label: '查詢基準日', type: 'date', default: () => todayLocalDate() },
 ]
 </script>
 

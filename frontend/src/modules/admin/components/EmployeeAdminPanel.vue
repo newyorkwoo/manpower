@@ -19,7 +19,10 @@ const form = ref({
 })
 const submitting = ref(false)
 const successMessage = ref('')
+const referenceError = ref('')
 const { error, setFromError, clear } = useApiError('新增員工失敗，請確認欄位內容。')
+
+class ManagerNotFoundError extends Error {}
 
 const departmentsInLegalEntity = computed(() =>
   form.value.legalEntityId ? departments.value.filter((d) => d.legalEntityId === form.value.legalEntityId) : [],
@@ -33,14 +36,19 @@ watch(
 )
 
 async function loadReferenceData() {
-  const [legalEntityResponse, departmentResponse, jobGroupResponse] = await Promise.all([
-    adminApi.fetchLegalEntities(),
-    adminApi.fetchDepartments(),
-    adminApi.fetchJobGroups(),
-  ])
-  legalEntities.value = legalEntityResponse.data
-  departments.value = departmentResponse.data
-  jobGroups.value = jobGroupResponse.data
+  referenceError.value = ''
+  try {
+    const [legalEntityResponse, departmentResponse, jobGroupResponse] = await Promise.all([
+      adminApi.fetchLegalEntities(),
+      adminApi.fetchDepartments(),
+      adminApi.fetchJobGroups(),
+    ])
+    legalEntities.value = legalEntityResponse.data
+    departments.value = departmentResponse.data
+    jobGroups.value = jobGroupResponse.data
+  } catch {
+    referenceError.value = '載入法人／部門／職務群組資料失敗，請重新整理頁面再試。'
+  }
 }
 
 async function resolveManagerId() {
@@ -51,7 +59,7 @@ async function resolveManagerId() {
   const response = await adminApi.fetchEmployeeByNo(employeeNo)
   const manager = response.data.content[0]
   if (!manager) {
-    throw new Error('manager-not-found')
+    throw new ManagerNotFoundError('manager-not-found')
   }
   return manager.id
 }
@@ -64,7 +72,10 @@ async function handleSubmit() {
     let managerId = null
     try {
       managerId = await resolveManagerId()
-    } catch {
+    } catch (err) {
+      if (!(err instanceof ManagerNotFoundError)) {
+        throw err
+      }
       setFromError(null, '找不到主管的員工編號，請確認後再試，或留空不指定主管。')
       return
     }
@@ -108,6 +119,7 @@ onMounted(() => {
     <form class="card" @submit.prevent="handleSubmit">
       <h3>新增員工</h3>
       <p class="muted">建立新進同仁的員工主檔。此畫面只建立員工資料，登入帳號密碼另由本人於首次登入時設定。</p>
+      <p v-if="referenceError" class="error-text">{{ referenceError }}</p>
 
       <div class="field">
         <label for="emp-no">員工編號</label>
