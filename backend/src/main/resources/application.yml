@@ -3,7 +3,9 @@ spring:
     name: backend
 
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:manpower}
+    # sslmode defaults to "disable" for local/docker-compose Postgres (no TLS listener);
+    # managed providers like Neon require TLS -- set POSTGRES_SSL_MODE=require there.
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:manpower}?sslmode=${POSTGRES_SSL_MODE:disable}
     username: ${POSTGRES_USER:manpower}
     password: ${POSTGRES_PASSWORD:manpower_dev_password}
     hikari:
@@ -36,6 +38,12 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # Both empty/false by default for local/docker-compose Redis (no auth, no TLS);
+      # managed providers like Upstash require a password and TLS -- set REDIS_PASSWORD
+      # and REDIS_SSL_ENABLED=true there.
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
 
   cache:
     type: caffeine
@@ -46,7 +54,9 @@ spring:
       spec: maximumSize=5000,expireAfterWrite=20s
 
 server:
-  port: ${SERVER_PORT:8080}
+  # Render (and most container PaaS) injects PORT, not SERVER_PORT, and expects the
+  # app to bind to it -- fall back to SERVER_PORT/8080 for local/docker-compose.
+  port: ${PORT:${SERVER_PORT:8080}}
   tomcat:
     threads:
       max: ${TOMCAT_THREADS_MAX:200}

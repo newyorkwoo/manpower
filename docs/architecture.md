@@ -170,3 +170,9 @@ Data `Page` 形狀（`content`/`totalElements`/`totalPages`，不是 DRF 的
   Flyway baseline 對每個資料表下 `CREATE TABLE`，不是為既有資料庫做增量遷移；
   正式環境的資料庫初始化需要另外規劃（例如先手動跑過 Flyway migration 建立
   空白 schema，再視情況決定是否需要資料匯入）。
+- 免費方案的拆分部署（前端 Cloudflare Pages / 後端 Render Web Service / 資料庫
+  Neon / Redis Upstash）不需要改 code，三個環境變數涵蓋這些受管服務跟本機
+  docker-compose 的差異：`POSTGRES_SSL_MODE=require`（Neon 強制 TLS，本機/
+  docker-compose 預設 `disable`）、`REDIS_PASSWORD` + `REDIS_SSL_ENABLED=true`
+  （Upstash 需要密碼與 TLS，本機 Redis 兩者都不需要）。`server.port` 另外會優先
+  讀取 Render 注入的 `PORT`，沒有才退回 `SERVER_PORT`/`8080`。
