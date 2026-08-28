@@ -62,13 +62,13 @@ public interface PunchRecordRepository extends JpaRepository<PunchRecord, UUID>,
      */
     @Query("""
             SELECT p.employee.id,
-                   CASE WHEN p.effectiveTimestamp IS NOT NULL THEN p.effectiveTimestamp ELSE p.timestamp END,
+                   COALESCE(p.effectiveTimestamp, p.timestamp),
                    p.punchType,
                    p.anomaly
             FROM PunchRecord p
             WHERE p.employee.id IN :employeeIds
-              AND (CASE WHEN p.effectiveTimestamp IS NOT NULL THEN p.effectiveTimestamp ELSE p.timestamp END) >= :rangeStart
-              AND (CASE WHEN p.effectiveTimestamp IS NOT NULL THEN p.effectiveTimestamp ELSE p.timestamp END) < :rangeEnd
+              AND COALESCE(p.effectiveTimestamp, p.timestamp) >= :rangeStart
+              AND COALESCE(p.effectiveTimestamp, p.timestamp) < :rangeEnd
             """)
     List<Object[]> findEffectivePunchesInRange(
             @Param("employeeIds") List<UUID> employeeIds,

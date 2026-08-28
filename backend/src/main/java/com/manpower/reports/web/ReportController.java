@@ -2,6 +2,7 @@ package com.manpower.reports.web;
 
 import com.manpower.accounts.security.CurrentUserService;
 import com.manpower.accounts.security.RoleGuard;
+import com.manpower.common.exception.DomainValidationException;
 import com.manpower.reports.dto.DailyAttendanceRow;
 import com.manpower.reports.dto.LeaveBalanceRow;
 import com.manpower.reports.dto.MonthlyAttendanceRow;
@@ -13,7 +14,9 @@ import com.manpower.reports.service.ReportService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +39,9 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/reports")
 public class ReportController {
+
+    /** Keeps buildDailyAttendanceRows's unpaginated in-memory aggregation over a bounded window -- a bit over a quarter. */
+    private static final int MAX_DAILY_ATTENDANCE_RANGE_DAYS = 92;
 
     private final ReportService reportService;
     private final CsvExportService csvExportService;
@@ -66,8 +72,14 @@ public class ReportController {
             throws IOException {
         roleGuard.requireManager();
         UUID actorId = currentUserService.requireCurrentUserId();
-        LocalDate start = LocalDate.parse(startDate);
-        LocalDate end = LocalDate.parse(endDate);
+        LocalDate start = parseReportDate(startDate);
+        LocalDate end = parseReportDate(endDate);
+        if (end.isBefore(start)) {
+            throw new DomainValidationException("結束日期不可早於開始日期。");
+        }
+        if (ChronoUnit.DAYS.between(start, end) > MAX_DAILY_ATTENDANCE_RANGE_DAYS) {
+            throw new DomainValidationException("查詢區間過長，請縮小在 %d 天以內。".formatted(MAX_DAILY_ATTENDANCE_RANGE_DAYS));
+        }
         List<DailyAttendanceRow> rows = reportService.buildDailyAttendanceRows(actorId, start, end);
 
         if ("csv".equals(export)) {
@@ -161,6 +173,14 @@ public class ReportController {
             return;
         }
         writeJson(httpResponse, Map.of("asOf", asOfDate.toString(), "results", rows));
+    }
+
+    private static LocalDate parseReportDate(String value) {
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeException e) {
+            throw new DomainValidationException("日期格式錯誤：" + value);
+        }
     }
 
     private void writeJson(HttpServletResponse response, Object body) throws IOException {

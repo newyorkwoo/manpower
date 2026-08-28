@@ -171,12 +171,7 @@ public class ReportService {
             DayAggregate aggregate = byEmployeeAndDay
                     .computeIfAbsent(employeeId, id -> new HashMap<>())
                     .computeIfAbsent(effectiveAt.atZoneSameInstant(LOCAL_ZONE).toLocalDate(), day -> new DayAggregate());
-            if (punchType == PunchType.CLOCK_IN && (aggregate.clockIn == null || effectiveAt.isBefore(aggregate.clockIn))) {
-                aggregate.clockIn = effectiveAt;
-            }
-            if (punchType == PunchType.CLOCK_OUT && (aggregate.clockOut == null || effectiveAt.isAfter(aggregate.clockOut))) {
-                aggregate.clockOut = effectiveAt;
-            }
+            aggregate.events.add(new PunchEvent(effectiveAt, punchType));
             if (isAnomaly) {
                 aggregate.anomalyCount++;
             }
@@ -186,24 +181,63 @@ public class ReportService {
         for (Map.Entry<UUID, Map<LocalDate, DayAggregate>> employeeEntry : byEmployeeAndDay.entrySet()) {
             Employee employee = employeeById.get(employeeEntry.getKey());
             for (Map.Entry<LocalDate, DayAggregate> dayEntry : employeeEntry.getValue().entrySet()) {
-                DayAggregate aggregate = dayEntry.getValue();
-                BigDecimal workedHours = null;
-                if (aggregate.clockIn != null && aggregate.clockOut != null && aggregate.clockOut.isAfter(aggregate.clockIn)) {
-                    workedHours = BigDecimal.valueOf(Duration.between(aggregate.clockIn, aggregate.clockOut).toMinutes())
-                            .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
-                }
-                rows.add(new DailyAttendanceRow(
-                        employee.getId(), employee.getEmployeeNo(), employee.getName(), employee.getDepartment().getName(),
-                        dayEntry.getKey(), aggregate.clockIn, aggregate.clockOut, workedHours, aggregate.anomalyCount));
+                rows.add(toDailyRow(employee, dayEntry.getKey(), dayEntry.getValue()));
             }
         }
         rows.sort(Comparator.comparing(DailyAttendanceRow::date).thenComparing(DailyAttendanceRow::employeeNo));
         return rows;
     }
 
+    /**
+     * Pairs each CLOCK_IN with the next CLOCK_OUT that follows it (in effective-time
+     * order) and sums only those matched sessions -- a day with a lunch break (in 09:00,
+     * out 12:00, in 13:00, out 18:00) must report 8 worked hours, not the 9-hour span
+     * between the day's first clock-in and last clock-out. clockInTime/clockOutTime
+     * still show the day's first CLOCK_IN / last CLOCK_OUT for display, independent of
+     * how many sessions were actually completed. Does not attempt to reconcile a shift
+     * that crosses local midnight (each calendar day is aggregated independently), so an
+     * overnight shift shows as two rows with only one of clockIn/clockOut populated on
+     * each side.
+     */
+    private static DailyAttendanceRow toDailyRow(Employee employee, LocalDate date, DayAggregate aggregate) {
+        List<PunchEvent> events = new ArrayList<>(aggregate.events);
+        events.sort(Comparator.comparing(PunchEvent::at));
+
+        OffsetDateTime firstClockIn = null;
+        OffsetDateTime lastClockOut = null;
+        OffsetDateTime openClockIn = null;
+        long workedMinutes = 0;
+        boolean hasCompletePair = false;
+        for (PunchEvent event : events) {
+            if (event.type() == PunchType.CLOCK_IN) {
+                if (firstClockIn == null) {
+                    firstClockIn = event.at();
+                }
+                if (openClockIn == null) {
+                    openClockIn = event.at();
+                }
+            } else if (event.type() == PunchType.CLOCK_OUT) {
+                lastClockOut = event.at();
+                if (openClockIn != null && event.at().isAfter(openClockIn)) {
+                    workedMinutes += Duration.between(openClockIn, event.at()).toMinutes();
+                    hasCompletePair = true;
+                    openClockIn = null;
+                }
+            }
+        }
+        BigDecimal workedHours = hasCompletePair
+                ? BigDecimal.valueOf(workedMinutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
+                : null;
+        return new DailyAttendanceRow(
+                employee.getId(), employee.getEmployeeNo(), employee.getName(), employee.getDepartment().getName(),
+                date, firstClockIn, lastClockOut, workedHours, aggregate.anomalyCount);
+    }
+
+    private record PunchEvent(OffsetDateTime at, PunchType type) {
+    }
+
     private static final class DayAggregate {
-        private OffsetDateTime clockIn;
-        private OffsetDateTime clockOut;
+        private final List<PunchEvent> events = new ArrayList<>();
         private int anomalyCount;
     }
 

@@ -162,6 +162,46 @@ class ReportServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void dailyAttendanceExcludesTheLunchBreakGapFromWorkedHours() {
+        LegalEntity le = legalEntityRepository.save(new LegalEntity("RPT-LE-5", "Co", "12345678"));
+        Department dept = departmentRepository.save(new Department(le, "RPT-D-5", "Dept"));
+        Employee employee = employeeService.create(new EmployeeCreateRequest(
+                "RPT-E-5", "Report Employee 5", "A123456785", le.getId(), dept.getId(), null, null, LocalDate.of(2020, 1, 1)));
+        Location location = locationRepository.save(Location.circleFence(le, "RPT-LOC-5", "Site", CENTER, 100));
+        employeeLocationPermissionRepository.save(
+                new EmployeeLocationPermission(employee, location, PermissionSource.INDIVIDUAL, GrantType.GRANT));
+
+        // Morning session (09:00-13:00, 4h) + afternoon session (14:00-18:00, 4h), with a
+        // 1-hour lunch gap in between that must NOT count as worked time: 8h actually
+        // worked, over a 09:00-18:00 (9h) span. Regression test for a bug where
+        // workedHours was computed as (last CLOCK_OUT - first CLOCK_IN) = 9h, silently
+        // billing the lunch break as worked time.
+        submitPunchAt(employee, location, PunchType.CLOCK_IN, today9am());
+        submitPunchAt(employee, location, PunchType.CLOCK_OUT, today9am().plusHours(4));
+        submitPunchAt(employee, location, PunchType.CLOCK_IN, today9am().plusHours(5));
+        submitPunchAt(employee, location, PunchType.CLOCK_OUT, today9am().plusHours(9));
+
+        User admin = adminUser();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        var rows = reportService.buildDailyAttendanceRows(admin.getId(), today, today);
+
+        var row = rows.stream().filter(r -> r.employeeId().equals(employee.getId())).findFirst().orElseThrow();
+        assertThat(row.workedHours()).isEqualByComparingTo("8.00");
+    }
+
+    private static java.time.OffsetDateTime today9am() {
+        return LocalDate.now(java.time.ZoneId.of("Asia/Taipei")).atTime(9, 0).atZone(java.time.ZoneId.of("Asia/Taipei")).toOffsetDateTime();
+    }
+
+    private void submitPunchAt(Employee employee, Location location, PunchType type, java.time.OffsetDateTime at) {
+        var record = punchService.submitPunch(
+                employee, UUID.randomUUID(),
+                new PunchRequest(location.getId(), type, CENTER, 5.0, "RPT-DEVICE-5", null, false),
+                new MockHttpServletRequest());
+        record.setEffectiveTimestamp(at);
+    }
+
+    @Test
     void dailyAttendanceCountsAnomalousPunchesForTheDay() {
         LegalEntity le = legalEntityRepository.save(new LegalEntity("RPT-LE-4", "Co", "12345678"));
         Department dept = departmentRepository.save(new Department(le, "RPT-D-4", "Dept"));
